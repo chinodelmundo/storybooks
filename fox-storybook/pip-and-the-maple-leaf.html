@@ -1,0 +1,3205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pip and the Maple Leaf</title>
+<style>
+  /* ------------------------------------------------------------------
+     Palette
+     ------------------------------------------------------------------ */
+  :root {
+    --bark: #3A2A1E;
+    --fox: #E8743B;
+    --cream: #FFF4E2;
+    --maple: #C8322A;
+    --gold: #FFC877;
+    --moss: #7C8240;
+    --amber: #B8642E;
+    --panel-h: 9.5rem;           /* space reserved under the picture */
+    --fade: 0.5s;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 35%, #4b3526 0%, #2a1c13 60%, #1c120c 100%);
+    color: var(--cream);
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, "Times New Roman", serif;
+    overflow: auto;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ------------------------------------------------------------------
+     Book: a 16:9 stage that fits the window, with a text panel below
+     ------------------------------------------------------------------ */
+  .book {
+    width: min(96vw, calc((100vh - var(--panel-h) - 1.5rem) * 16 / 9));
+    width: min(96vw, calc((100dvh - var(--panel-h) - 1.5rem) * 16 / 9));
+    min-width: 280px;
+    margin: 0.75rem auto;
+    border-radius: 14px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);   /* not a CSS filter: Chrome would re-blur it every frame */
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px 14px 0 0;
+    overflow: hidden;
+    background: #6b4128;
+  }
+  .pic { position: absolute; inset: 0; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+
+  /* Invisible button over the picture: click (or Enter) skips the animation */
+  .skip {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    margin: 0; padding: 0; border: 0;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 14px 14px 0 0;
+  }
+  .skip[hidden] { display: none; }
+  .skip:focus-visible { outline: 3px solid var(--gold); outline-offset: -6px; box-shadow: inset 0 0 0 7px var(--bark); }
+
+  /* Choice buttons float over the calm ground at the bottom of the picture */
+  .choices {
+    position: absolute;
+    left: 0; right: 0; bottom: 5%;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem;
+    padding: 0 4%;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity var(--fade) ease, transform var(--fade) ease;
+    pointer-events: none;
+    visibility: hidden;          /* not tabbable until revealed */
+  }
+  .choices.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; }
+
+  .choice {
+    font: inherit;
+    font-size: clamp(0.95rem, 1.7vw, 1.3rem);
+    line-height: 1.2;
+    padding: 0.7em 1.4em;
+    border-radius: 999px;
+    border: 2px solid rgba(58, 42, 30, 0.3);
+    background: var(--cream);
+    color: var(--bark);
+    box-shadow: 0 6px 18px rgba(40, 20, 8, 0.35);
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+  }
+  .choice:hover { background: var(--gold); transform: translateY(-2px); }
+  .choice:active { transform: translateY(1px); }
+
+  /* Tap moments: a prompt and a big button in the corner of the picture */
+  .act {
+    position: absolute;
+    right: 2.5%; bottom: 5%;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity var(--fade) ease, transform var(--fade) ease;
+    pointer-events: none;
+  }
+  .act.show { opacity: 1; transform: none; pointer-events: auto; }
+  .act[hidden] { display: none; }
+  .act-prompt {
+    margin: 0;
+    padding: 0.35em 0.95em;
+    border-radius: 999px;
+    background: rgba(255, 244, 226, 0.95);
+    color: var(--bark);
+    font-size: clamp(0.85rem, 1.6vw, 1.2rem);
+    font-style: italic;
+    box-shadow: 0 4px 14px rgba(40, 20, 8, 0.3);
+  }
+  .act-btn {
+    font: inherit;
+    font-weight: bold;
+    font-size: clamp(1.05rem, 2.3vw, 1.8rem);
+    padding: 0.5em 1.45em;
+    border-radius: 999px;
+    border: 3px solid var(--bark);
+    background: var(--gold);
+    color: var(--bark);
+    box-shadow: 0 5px 0 var(--amber), 0 10px 22px rgba(40, 20, 8, 0.4);
+    cursor: pointer;
+    animation: actPulse 1.1s ease-in-out infinite;
+  }
+  .act-btn:hover { background: #FFD796; }
+  .act-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--amber), 0 5px 12px rgba(40, 20, 8, 0.4); }
+  @keyframes actPulse { 50% { transform: scale(1.06); } }
+
+  /* "The End" card */
+  .theend {
+    position: absolute;
+    left: 50%; top: 9%;
+    transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 0.7rem;
+    padding: 0.9rem 1.8rem 1.1rem;
+    border-radius: 18px;
+    background: rgba(58, 42, 30, 0.78);
+    color: var(--cream);
+    opacity: 0;
+    transition: opacity var(--fade) ease;
+    pointer-events: none;
+  }
+  .theend.show { opacity: 1; pointer-events: auto; }
+  .theend[hidden] { display: none; }
+  .theend-title {
+    margin: 0;
+    font-size: clamp(1.6rem, 4.4vw, 3.2rem);
+    font-style: italic;
+    letter-spacing: 0.04em;
+  }
+
+  /* Visible focus everywhere: dark ring plus a gold halo (works on cream and on the picture) */
+  button:focus { outline: none; }
+  button:focus-visible {
+    outline: 3px solid var(--bark);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px var(--gold);
+  }
+
+  /* ------------------------------------------------------------------
+     Text panel and controls
+     ------------------------------------------------------------------ */
+  .panel {
+    background: var(--cream);
+    color: var(--bark);
+    border-radius: 0 0 14px 14px;
+    padding: 0.85rem 1.3rem 0.8rem;
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+  #storyText {
+    margin: 0;
+    min-height: 2.9em;
+    font-size: clamp(1.02rem, 1.95vw, 1.5rem);
+    line-height: 1.45;
+  }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .ctl {
+    font: inherit;
+    font-size: 0.92rem;
+    display: inline-flex; align-items: center; gap: 0.4em;
+    padding: 0.38em 0.9em;
+    border-radius: 999px;
+    border: 1.5px solid rgba(58, 42, 30, 0.45);
+    background: transparent;
+    color: var(--bark);
+    cursor: pointer;
+  }
+  .ctl svg { width: 1em; height: 1em; flex: none; }
+  .ctl:hover:not(:disabled) { background: #F6E2C2; }
+  .ctl:disabled { opacity: 0.45; cursor: default; }
+  .ctl[aria-pressed="true"] { background: var(--bark); color: var(--cream); border-color: var(--bark); }
+  a.ctl { text-decoration: none; }
+  .progress {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 0.6rem;
+    font-size: 0.92rem;
+  }
+  .dots { display: flex; gap: 0.35rem; }
+  .dots span {
+    width: 0.6rem; height: 0.6rem; border-radius: 50%;
+    border: 1.5px solid var(--amber);
+  }
+  .dots span.done { background: var(--amber); }
+  .dots span.here { background: var(--maple); border-color: var(--maple); transform: scale(1.2); }
+
+  /* ------------------------------------------------------------------
+     Small pictures (phones): the choices and "The End" sit under the
+     picture instead of covering Pip
+     ------------------------------------------------------------------ */
+  .book { container-type: inline-size; }
+  @container (max-width: 620px) {
+    .stage { aspect-ratio: auto; background: var(--cream); }   /* cream where the choices will appear */
+    .pic { position: relative; inset: auto; }
+    .stage canvas { height: auto; aspect-ratio: 16 / 9; }
+    .act { right: 2%; bottom: 4%; gap: 0.25rem; }
+    .act-prompt { font-size: 0.78rem; padding: 0.25em 0.7em; }
+    .act-btn { font-size: 1rem; padding: 0.4em 1.1em; border-width: 2px; }
+    .choices, .theend { position: static; transform: none; }
+    .choices { padding: 0.75rem 4%; gap: 0.6rem; background: var(--cream); border-bottom: 1px solid rgba(58, 42, 30, 0.15); }
+    .choices:empty { display: none; }
+    .choice { box-shadow: 0 2px 8px rgba(40, 20, 8, 0.2); }
+    .theend { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 0.5rem 1rem; border-radius: 0; background: var(--bark); padding: 0.6rem 1rem; }
+  }
+
+  /* ------------------------------------------------------------------
+     Reduced motion: quicker, calmer interface transitions
+     (the canvas scenes read the same preference in JavaScript)
+     ------------------------------------------------------------------ */
+  @media (prefers-reduced-motion: reduce) {
+    :root { --fade: 0.2s; }
+    .choices { transform: none; }
+    .choice, .choice:hover, .choice:active { transform: none; transition: background-color 0.1s; }
+  }
+  @media (prefers-reduced-motion: reduce) { .act-btn { animation: none; } }
+  html.reduced .act-btn { animation: none; }
+  html.reduced { --fade: 0.2s; }
+  html.reduced .choices { transform: none; }
+  html.reduced .choice, html.reduced .choice:hover { transform: none; }
+
+  /* Shown only without JavaScript, and the ?debug readout */
+  .noscript { margin: 0; font-size: 1.1rem; }
+  .debug {
+    position: fixed; left: 6px; top: 6px; z-index: 10;
+    padding: 2px 8px; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.7); color: #fff;
+    font: 12px/1.5 ui-monospace, Consolas, monospace;
+  }
+</style>
+</head>
+<body>
+<main class="book" aria-labelledby="bookTitle">
+  <h1 id="bookTitle" class="sr-only">Pip and the Maple Leaf</h1>
+
+  <div class="stage" id="stage">
+    <div class="pic">
+      <canvas id="canvas" role="img" aria-label=""></canvas>
+      <button class="skip" id="skip" type="button" aria-label="Skip ahead in this page&rsquo;s animation"></button>
+      <div class="act" id="act" hidden>
+        <p class="act-prompt" id="actPrompt"></p>
+        <button class="act-btn" id="actBtn" type="button">Go!</button>
+      </div>
+    </div>
+    <div class="choices" id="choices" role="group" aria-label="What happens next?"></div>
+    <div class="theend" id="theEnd" hidden>
+      <p class="theend-title">The End</p>
+      <button class="choice" id="endRestart" type="button">Read again from the start</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p id="storyText" aria-live="polite"></p>
+    <noscript><p class="noscript">This storybook needs JavaScript. Please turn it on and reload the page.</p></noscript>
+    <p class="sr-only" id="announce" aria-live="assertive"></p>
+    <div class="controls">
+      <button class="ctl" id="btnBack" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Back
+      </button>
+      <button class="ctl" id="btnReplay" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Replay page
+      </button>
+      <button class="ctl" id="btnRestart" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Restart
+      </button>
+      <button class="ctl" id="btnSound" type="button" aria-pressed="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5zM11 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span id="soundLabel">Sound off</span>
+      </button>
+      <a class="ctl" id="btnLibrary" href="../index.html">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4C6.2 2.7 3.8 2.6 1.8 3.1v9.6c2-.5 4.4-.4 6.2.9 1.8-1.3 4.2-1.4 6.2-.9V3.1C12.2 2.6 9.8 2.7 8 4zM8 4v9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Library
+      </a>
+      <div class="progress">
+        <span class="dots" id="dots" aria-hidden="true"></span>
+        <span id="progressText"></span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+'use strict';
+/* =====================================================================
+   PIP AND THE MAPLE LEAF          a choose-your-path storybook, ages 4-8
+   ---------------------------------------------------------------------
+   1. STORY DATA   pages, text, choices      [STORY]  edit to change the story
+   2. ENGINE       page flow, clock, input   [SHARED v2]
+   3. HELPERS      math, canvas, leaves, scenery kit, fox rig, sound core
+                                             [SHARED v2]
+   4. WORLD        this story's places and light          [STORY]
+   5. SCENES       one draw function per picture          [STORY]
+   6. SOUNDS       this story's extra sound effects       [STORY]
+   7. BOOT         start everything                       [SHARED v2]
+   Blocks marked SHARED v2 are byte-identical in all four Pip stories.
+   ===================================================================== */
+
+/* =====================================================================
+   1. STORY DATA                      [STORY: Pip and the Maple Leaf]
+   ---------------------------------------------------------------------
+   Each page:
+     scene     name of a picture in `scenes` (section 5)
+     duration  seconds of animation before the choices appear (4-8)
+     text      a string, or a function (state) => string
+     alt       a short description of the picture for screen readers
+     set       (optional) values merged into `state` when the page opens
+     choices   [{ label, next, set? }]   no choices = an ending
+   ===================================================================== */
+const INITIAL_STATE = { hasLeaf: false, leafSpot: null, dreamt: false };
+
+const story = {
+  start: {
+    scene: 'asleep', duration: 6,
+    text: 'Pip the fox cub is fast asleep in the warm, golden clearing. Plip! A red maple leaf lands right on Pip\u2019s nose.',
+    alt: 'A little fox cub sleeps curled up on the moss while a red maple leaf drifts down and lands on its nose.',
+    choices: [
+      { label: 'Chase the leaf!', next: 'chase' },
+      { label: 'Keep snoozing', next: 'dream' }
+    ]
+  },
+
+  chase: {
+    scene: 'chase', duration: 7,
+    text: 'Whoosh! A breeze lifts the leaf, and Pip races after it. It floats down onto a great big pile of leaves.',
+    alt: 'The wind blows the leaf away and Pip bounds across the clearing after it, to a big pile of autumn leaves.',
+    choices: [
+      { label: 'Pounce!', next: 'pounce' },
+      { label: 'Sneak up slowly', next: 'sneak' }
+    ]
+  },
+
+  pounce: {
+    scene: 'pounce', duration: 6,
+    set: { hasLeaf: true, leafSpot: 'head' },
+    text: 'Pip wiggles, waits\u2026 and POUNCES! Leaves fly everywhere, and the red leaf lands on Pip\u2019s head like a hat.',
+    alt: 'Pip wiggles, leaps into the leaf pile, and leaves burst into the air. Pip pops up wearing the red leaf like a hat.',
+    choices: [{ label: 'Turn the page', next: 'sunset' }]
+  },
+
+  sneak: {
+    scene: 'sneak', duration: 6,
+    set: { hasLeaf: true, leafSpot: 'mouth' },
+    text: 'Paw by paw, Pip tiptoes closer, quiet as a whisper. Then Pip gently picks up the red leaf.',
+    alt: 'Pip creeps low toward the leaf pile, freezes with one paw up, then gently picks up the red leaf by its stem.',
+    choices: [{ label: 'Turn the page', next: 'sunset' }]
+  },
+
+  dream: {
+    scene: 'dream', duration: 7,
+    set: { dreamt: true },
+    text: 'Pip dreams the leaf grows bigger and bigger, as big as a boat! Pip floats over the treetops, snug and sleepy.',
+    alt: 'In a soft pink dream, the maple leaf grows huge and carries sleeping Pip up over the treetops like a little boat.',
+    choices: [{ label: 'Drift along\u2026', next: 'end_dream' }]
+  },
+
+  sunset: {
+    scene: 'sunset', duration: 6,
+    text: 'The sun is sinking low. From the den, Mama Fox calls, \u201cPip! Time to come home!\u201d',
+    alt: s => 'At sunset, Pip trots across the clearing with the red leaf ' +
+      (s.leafSpot === 'head' ? 'on its head' : 'in its mouth') +
+      '. Mama Fox peeks out of the den under a big tree.',
+    choices: [
+      { label: 'Wear the leaf home as a hat', next: 'end_hat' },
+      { label: 'Give the leaf to Mama', next: 'end_gift' }
+    ]
+  },
+
+  end_hat: {
+    scene: 'hat', duration: 7,
+    text: s => s.leafSpot === 'head'
+      ? 'Pip marches home with the leaf hat still on. \u201cWhat a fine hat!\u201d says Mama, and gives Pip a snuggle.'
+      : 'Pip tosses the leaf up, and it lands on Pip\u2019s head like a hat! \u201cWhat a fine hat!\u201d says Mama, with a snuggle.',
+    alt: 'Pip proudly marches to the den wearing the red leaf as a hat, and Mama Fox nuzzles Pip.'
+  },
+
+  end_gift: {
+    scene: 'gift', duration: 7,
+    text: 'Pip gives the red leaf to Mama. She tucks it behind her ear, and they snuggle in the last golden light.',
+    alt: 'Pip gives the red leaf to Mama Fox. She tucks it behind her ear and the two foxes snuggle at the den.'
+  },
+
+  end_dream: {
+    scene: 'dreamEnd', duration: 7,
+    text: 'Pip wakes up, and the leaf is small again, right on Pip\u2019s nose. Mama curls up close, and they snooze as the first stars twinkle.',
+    alt: 'At dusk, Pip sleeps with the little leaf on its nose, and Mama Fox curls up beside Pip as stars appear.'
+  }
+};
+
+/* =====================================================================
+   2. ENGINE                      [SHARED v2 - identical in every Pip story]
+   ---------------------------------------------------------------------
+   Knows nothing about foxes. It opens pages, keeps `state` and the
+   history used by Back, runs the clock, fires sound cues, reveals the
+   choices when a page's animation ends, and turns pages.
+   State objects are frozen: scenes read state, they never change it.
+
+   TAP MOMENTS (page.moments) pause the story clock until the reader acts:
+     { type: 'tap',     id, at, prompt, button, auto?, spot?, sound? }
+         `at` may be a list ([2, 2.8, 3.6]) for a chain of taps; spot is
+         [x, y, r] or (state, link) => [x, y, r], where the hint ring goes.
+     { type: 'collect', id, at, count, prompt, button, auto?, linger?, sound?, result? }
+         the scene supplies targets(t, state, io) -> [{ x, y, r }]
+     { type: 'mash',    id, at, window, prompt, button, sound?, result? }
+   While a moment is open, story time stands still at `at`. Scenes animate
+   the waiting with io.raw and the moment's record io.m(id):
+     { wait, hits: [{ i, at, auto }], done, ahead }   (times in seconds since it opened)
+   Nobody can fail: a moment finishes by itself after `auto` seconds.
+   result(state, { count, byReader }) returns values merged into state on
+   the next page.
+   ===================================================================== */
+const W = 1600, H = 900;                     // logical picture size (16:9)
+
+const $ = id => document.getElementById(id);
+const canvas = $('canvas');
+const ctx = canvas.getContext('2d');
+const ui = {
+  skip: $('skip'), choices: $('choices'), theEnd: $('theEnd'), endRestart: $('endRestart'),
+  text: $('storyText'), back: $('btnBack'), replay: $('btnReplay'), restart: $('btnRestart'),
+  sound: $('btnSound'), soundLabel: $('soundLabel'), dots: $('dots'), progress: $('progressText'),
+  act: $('act'), actPrompt: $('actPrompt'), actBtn: $('actBtn'), announce: $('announce')
+};
+const SKIP_LABEL = 'Skip ahead in this page\u2019s animation';
+const DEBUG = /[?&]debug\b/.test(location.search);
+
+/* Reduced motion: MOTION scales idle movement in the scenes (1 = full). */
+const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+const forceReduced = /[?&]motion=reduce/.test(location.search);
+let MOTION = 1;
+let REDUCED = false;
+function updateMotionPref() {
+  REDUCED = forceReduced || !!(motionQuery && motionQuery.matches);
+  MOTION = REDUCED ? 0.35 : 1;
+  document.documentElement.classList.toggle('reduced', REDUCED);
+}
+
+const engine = {
+  pageId: null,          // id of the open page
+  state: null,           // frozen state for the open page
+  history: [],           // [{ id, state }] pages behind us, for Back
+  pageStart: 0,          // performance.now() at raw time 0 of this page
+  now: 0,                // latest frame time
+  lastT: 0,              // story time at the previous frame (for sound cues)
+  uiShown: false,        // choices / The End revealed?
+  transition: null,      // page-turn in progress
+  keyboardUser: false,   // last input came from the keyboard
+  scale: 1,              // backing pixels per logical unit
+  quality: 1,            // render-scale step (lowered on slow machines)
+  log: [],               // the reader's input on this page: [{ k: 'tap'|'skip'|'finish', at, i? }]
+  gates: [],             // this page's tap moments, expanded and sorted
+  sim: null,             // the latest clock result (see simulate)
+  actGate: null,         // the moment whose prompt is showing
+  heard: {},             // hits already given a sound, per moment
+  frameTimes: [], holdUntil: 0, lastTs: 0, fps: 0, drawMs: 0,
+  lost: false, drawError: false,
+  freezeAt: null         // debug: hold raw time at a value (storybook.seek)
+};
+
+const resolve = (v, state) => (typeof v === 'function' ? v(state) : v);
+const isEnding = page => !page.choices || page.choices.length === 0;
+const pageTime = () => (engine.freezeAt !== null ? engine.freezeAt : Math.max(0, (engine.now - engine.pageStart) / 1000));
+function withPageSet(state, id, extra) {
+  return Object.freeze(Object.assign({}, state, extra || {}, story[id].set || {}));
+}
+
+/* --- Tap moments: the clock --------------------------------------------- */
+/* A page's moments as a sorted list; a chain (at: [..]) becomes one entry per link. */
+function expandMoments(page, state) {
+  const list = [];
+  (page.moments || []).forEach((m, mi) => {
+    if (m.when && !m.when(state)) return;
+    const ats = Array.isArray(m.at) ? m.at : [m.at], id = m.id || 'm' + mi;
+    ats.forEach((at, n) => list.push(Object.assign({}, m, { at, n, id, key: id + ':' + n })));
+  });
+  return list.sort((a, b) => a.at - b.at);
+}
+const NO_MOMENT = Object.freeze({ ahead: true, done: false, wait: 0, hits: [] });
+/* From the raw page time and the reader's input log, work out the story
+   time and the state of every moment. Pure: the same inputs always give
+   the same answer, so replays and tests are exact. autoDelay (tests only)
+   makes every moment finish by itself after that many seconds. */
+function simulate(gates, duration, raw, log, autoDelay) {
+  const recs = {};
+  let offset = 0, li = 0, open = null, t = null;
+  for (const g of gates) {
+    let early = false;                         // a tap that came while the previous link was playing
+    let opened = g.at + offset;
+    while (li < log.length && log[li].at < opened) {
+      const e = log[li++];
+      if (e.k === 'skip') { offset = e.at - g.at; opened = e.at; } // skipping jumps story time forward to this moment
+      else if (e.k === 'tap' && g.n > 0) early = true;
+    }
+    if (raw < opened) { t = raw - offset; break; }
+    const rec = recs[g.key] = { id: g.id, key: g.key, n: g.n, type: g.type, opened, hits: [], done: false, wait: 0 };
+    const auto = autoDelay != null ? autoDelay : (g.auto || (g.type === 'collect' ? 9 : 7));
+    let release;
+    if (g.type === 'mash') {
+      release = opened + (g.window || 4);
+      while (li < log.length && log[li].at < release) {
+        const e = log[li++];
+        if (e.k === 'finish') { release = e.at; break; }
+        rec.hits.push({ i: rec.hits.length, at: e.at - opened, auto: false });
+      }
+    } else if (g.type === 'collect') {
+      const n = g.count || 1, got = new Set(), gap = autoDelay != null ? autoDelay : 0.7;
+      const missing = () => { for (let i = 0; i < n; i++) if (!got.has(i)) return i; return 0; };
+      let last = opened, finished = false;
+      while (got.size < n) {
+        const e = li < log.length ? log[li] : null, autoAt = Math.max(opened + auto, last + gap);
+        if (e && e.k === 'finish' && e.at < autoAt) {      // tests: collect the rest at once
+          li++;
+          while (got.size < n) { const i = missing(); got.add(i); rec.hits.push({ i, at: e.at - opened, auto: true }); }
+          last = e.at; finished = true;
+        } else if (e && e.at < autoAt) {                    // the reader got there first
+          li++;
+          const i = (e.i != null && e.i < n && !got.has(e.i)) ? e.i : missing();
+          got.add(i); rec.hits.push({ i, at: e.at - opened, auto: false }); last = e.at;
+        } else {                                            // help arrives
+          const i = missing();
+          got.add(i); rec.hits.push({ i, at: autoAt - opened, auto: true }); last = autoAt;
+        }
+      }
+      release = last + (finished ? 0 : (g.linger != null ? g.linger : 1));
+      while (li < log.length && log[li].at < release) {     // extra taps while the last one plays out
+        if (log[li].k === 'finish') { release = Math.max(last, log[li].at); li++; break; }
+        li++;
+      }
+    } else {                                                // a single tap
+      const e = li < log.length ? log[li] : null;
+      if (early) { release = opened; rec.hits.push({ i: 0, at: 0, auto: false }); }
+      else if (e && e.at < opened + auto) { release = e.at; li++; rec.hits.push({ i: 0, at: e.at - opened, auto: e.k === 'finish' }); }
+      else { release = opened + auto; rec.hits.push({ i: 0, at: auto, auto: true }); }
+    }
+    if (raw < release) {                                    // waiting on this moment right now
+      rec.wait = raw - opened;
+      rec.hits = rec.hits.filter(h => h.at <= rec.wait);
+      open = rec; t = g.at;
+      break;
+    }
+    rec.done = true;
+    rec.wait = release - opened;
+    offset += release - opened;
+  }
+  if (t === null) {                                         // after the last moment
+    let held = false;
+    while (li < log.length && log[li].at <= raw) {
+      const e = log[li++];
+      if (e.k !== 'tap' && e.at - offset < duration) { offset = e.at - duration; held = true; }   // skip to the held pose
+    }
+    t = held ? Math.max(duration, raw - offset) : raw - offset;
+  }
+  const left = gates.some(g => !(recs[g.key] && recs[g.key].done));
+  return { t: Math.max(0, t), raw, open, recs, left };
+}
+/* What a scene sees of the moments: io.raw (seconds since the page opened,
+   for idle life) and io.m(id) (the latest record of that moment). */
+function makeIO(sim) {
+  return {
+    raw: sim.raw,
+    open: sim.open,
+    m(id) {
+      let r = null;
+      for (const k in sim.recs) if (sim.recs[k].id === id && (!r || sim.recs[k].n > r.n)) r = sim.recs[k];
+      return r || NO_MOMENT;
+    },
+    count(id) {
+      let c = 0;
+      for (const k in sim.recs) if (sim.recs[k].id === id) c += sim.recs[k].hits.length;
+      return c;
+    }
+  };
+}
+const gateByKey = key => engine.gates.find(g => g.key === key);
+function clockNow() {
+  const page = story[engine.pageId];
+  return (engine.sim = simulate(engine.gates, page.duration, pageTime(), engine.log, null));
+}
+
+/* --- Page flow ------------------------------------------------------- */
+function openPage(id, state, mode) {
+  const page = story[id];
+  if (!page) { console.error('[story] No page called "' + id + '"'); return; }
+  engine.now = performance.now();
+  if (engine.pageId) beginTransition(mode);
+  engine.pageId = id;
+  engine.state = state;
+  engine.pageStart = engine.now;
+  engine.lastT = 0;
+  engine.uiShown = false;
+  engine.log = [];
+  engine.heard = {};
+  engine.gates = expandMoments(page, state);
+  retryQuality();
+  engine.holdUntil = engine.now + 900;      // the first frames of a page may build caches
+  hideAct();
+  clockNow();
+
+  ui.text.textContent = resolve(page.text, state);
+  canvas.setAttribute('aria-label', resolve(page.alt, state) || '');
+  if (ui.text.animate) ui.text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REDUCED ? 150 : 500, easing: 'ease-out' });
+
+  // Build the choice buttons now; they are revealed when the animation ends.
+  ui.choices.classList.remove('show');
+  ui.choices.replaceChildren();
+  (page.choices || []).forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'choice';
+    b.textContent = c.label;
+    b.addEventListener('click', () => choose(i));
+    ui.choices.appendChild(b);
+  });
+  ui.theEnd.classList.remove('show');
+  ui.theEnd.hidden = true;
+  ui.skip.hidden = false;
+  ui.back.disabled = engine.history.length === 0;
+  updateProgress();
+}
+
+/* Values the page's moments add to state (e.g. how many puddles were splashed). */
+function momentResults() {
+  const out = {}, sim = engine.sim;
+  if (!sim) return out;
+  const done = new Set();
+  for (const g of engine.gates) {
+    if (!g.result || done.has(g.id)) continue;
+    done.add(g.id);
+    let count = 0, byReader = 0;
+    for (const k in sim.recs) {
+      if (sim.recs[k].id !== g.id) continue;
+      count += sim.recs[k].hits.length;
+      byReader += sim.recs[k].hits.filter(h => !h.auto).length;
+    }
+    Object.assign(out, g.result(engine.state, { count, byReader }));
+  }
+  return out;
+}
+function choose(i) {
+  const page = story[engine.pageId];
+  const c = page.choices && page.choices[i];
+  if (!c || !engine.uiShown) return;
+  sound.play('choice');
+  const extra = Object.assign(momentResults(), c.set || {});
+  engine.history.push({ id: engine.pageId, state: engine.state });
+  openPage(c.next, withPageSet(engine.state, c.next, extra), 'forward');
+}
+function goBack() {
+  if (!engine.history.length) return;
+  const prev = engine.history.pop();
+  openPage(prev.id, prev.state, 'back');
+}
+function replay() { openPage(engine.pageId, engine.state, 'replay'); }
+function restart() {
+  engine.history = [];
+  openPage('start', withPageSet(INITIAL_STATE, 'start'), 'restart');
+}
+
+/* --- Input on the picture ---------------------------------------------- */
+/* A tap from the big button, the picture or the keyboard. While a moment is
+   open it counts as the reader's tap; between the links of a chain it is
+   kept for the next link; otherwise it skips ahead to the next moment (or
+   to the held pose at the end), never past a moment. */
+function act(pos) {
+  const sim = clockNow();
+  if (engine.uiShown) return;
+  const raw = pageTime();
+  if (sim.open) {
+    const g = gateByKey(sim.open.key), e = { k: 'tap', at: raw };
+    if (g.type === 'collect') e.i = pickTarget(sim, pos);
+    engine.log.push(e);
+  } else if (engine.actGate) {
+    engine.log.push({ k: 'tap', at: raw });
+  } else {
+    engine.log.push({ k: 'skip', at: raw });
+    engine.transition = null;
+  }
+  const after = clockNow();
+  if (!engine.uiShown && !after.left && after.t >= story[engine.pageId].duration) showUI();
+}
+/* Which target a tap on a collect moment goes to: the one under the finger,
+   else the nearest one still waiting (tapping anywhere always helps). */
+function pickTarget(sim, pos) {
+  const scene = scenes[story[engine.pageId].scene];
+  const got = new Set(sim.open.hits.map(h => h.i));
+  const g = gateByKey(sim.open.key), n = g.count || 1;
+  const pts = scene.targets ? scene.targets(sim.t, engine.state, makeIO(sim)) : [];
+  let best = -1, bestD = Infinity;
+  for (let i = 0; i < n; i++) {
+    if (got.has(i)) continue;
+    if (!pos || !pts[i]) { if (best < 0) best = i; continue; }
+    const d = Math.hypot(pts[i].x - pos.x, pts[i].y - pos.y) / (pts[i].r || 60);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best < 0 ? 0 : best;
+}
+function stagePos(e) {
+  if (!e || !e.detail) return null;          // keyboard "clicks" have no position
+  const r = canvas.getBoundingClientRect();
+  if (!r.width) return null;
+  return { x: (e.clientX - r.left) / r.width * W, y: clamp((e.clientY - r.top) / r.height, 0, 1) * H };
+}
+
+/* The prompt and big button for the open moment (kept up between the links of a chain). */
+function syncAct(sim) {
+  let g = sim.open ? gateByKey(sim.open.key) : null;
+  if (!g && engine.actGate && !engine.uiShown) {
+    const next = engine.gates.find(x => !(sim.recs[x.key] && sim.recs[x.key].done));
+    if (next && next.id === engine.actGate.id && next.at - sim.t < 1.6) g = engine.actGate;
+  }
+  if (g && engine.actGate && g.id === engine.actGate.id) { engine.actGate = g; return; }
+  if (!g) { if (engine.actGate) hideAct(); return; }
+  engine.actGate = g;
+  ui.actPrompt.textContent = g.prompt || 'Tap the picture!';
+  ui.actBtn.textContent = g.button || 'Go!';
+  ui.act.hidden = false;
+  void ui.act.offsetWidth;
+  ui.act.classList.add('show');
+  ui.skip.setAttribute('aria-label', g.prompt || 'Tap the picture');
+  ui.skip.tabIndex = -1;
+  ui.announce.textContent = g.prompt || '';
+  if (engine.keyboardUser || document.activeElement === ui.skip) ui.actBtn.focus({ preventScroll: true });
+}
+function hideAct() {
+  const hadFocus = document.activeElement === ui.actBtn;
+  engine.actGate = null;
+  ui.act.classList.remove('show');
+  ui.act.hidden = true;
+  ui.skip.tabIndex = 0;
+  ui.skip.setAttribute('aria-label', SKIP_LABEL);
+  if (hadFocus && !ui.skip.hidden) ui.skip.focus({ preventScroll: true });
+}
+/* Gentle pulsing rings show where to tap; they grow clearer after a few seconds. */
+function drawHints(c, scene, sim) {
+  const g = gateByKey(sim.open.key);
+  let pts = [];
+  if (g.type === 'collect' && scene.targets) {
+    const got = new Set(sim.open.hits.map(h => h.i));
+    pts = scene.targets(sim.t, engine.state, makeIO(sim)).filter((p, i) => p && !got.has(i));
+  } else if (g.spot) {
+    const s = typeof g.spot === 'function' ? g.spot(engine.state, g.n) : g.spot;
+    pts = [Array.isArray(s) ? { x: s[0], y: s[1], r: s[2] || 60 } : s];
+  }
+  const strength = 0.4 + 0.6 * smooth(sim.open.wait, 1.5, 3);
+  c.save();
+  for (const p of pts) {
+    for (let j = 0; j < 2; j++) {
+      const ph = (sim.raw * (REDUCED ? 0.5 : 1.1) + j * 0.5) % 1;
+      const r = (p.r || 60) * (0.8 + 0.5 * ph);
+      c.globalAlpha = (1 - ph) * 0.85 * strength;
+      c.strokeStyle = '#FFE7B0'; c.lineWidth = 5;
+      c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.stroke();
+      c.globalAlpha *= 0.5;
+      c.strokeStyle = '#B8642E'; c.lineWidth = 2;
+      c.beginPath(); c.arc(p.x, p.y, r + 4, 0, TAU); c.stroke();
+    }
+  }
+  c.restore();
+}
+/* A sound for each new hit (live play only). */
+function momentSounds(sim) {
+  for (const k in sim.recs) {
+    const r = sim.recs[k], g = gateByKey(k);
+    const n = r.hits.length, had = engine.heard[k] || 0;
+    if (n > had && g && g.sound) sound.play(g.sound, n - 1);
+    engine.heard[k] = n;
+  }
+}
+
+function showUI() {
+  engine.uiShown = true;
+  hideAct();
+  const page = story[engine.pageId];
+  const skipHadFocus = document.activeElement === ui.skip;
+  ui.skip.hidden = true;
+  let first;
+  if (isEnding(page)) {
+    ui.theEnd.hidden = false;
+    void ui.theEnd.offsetWidth;             // let the fade-in run
+    ui.theEnd.classList.add('show');
+    first = ui.endRestart;
+    sound.play('chime');
+  } else {
+    ui.choices.classList.add('show');
+    first = ui.choices.querySelector('button');
+  }
+  if (first && (engine.keyboardUser || skipHadFocus)) first.focus({ preventScroll: true });
+}
+
+/* --- Progress: page n of (n + longest way to an ending from here) ---- */
+const longestMemo = {};
+function longestFrom(id, seen = new Set()) {
+  if (longestMemo[id] !== undefined) return longestMemo[id];
+  const page = story[id];
+  if (!page || isEnding(page)) return (longestMemo[id] = 0);
+  if (seen.has(id)) return 0;               // guard against loops
+  seen.add(id);
+  let best = 0;
+  for (const c of page.choices) if (story[c.next]) best = Math.max(best, 1 + longestFrom(c.next, seen));
+  seen.delete(id);
+  return (longestMemo[id] = best);
+}
+function updateProgress() {
+  const depth = engine.history.length + 1;
+  const total = depth + longestFrom(engine.pageId);
+  ui.dots.replaceChildren();
+  for (let i = 1; i <= total; i++) {
+    const d = document.createElement('span');
+    if (i < depth) d.className = 'done';
+    else if (i === depth) d.className = 'here';
+    ui.dots.appendChild(d);
+  }
+  ui.progress.textContent = 'Page ' + depth + ' of ' + total + (isEnding(story[engine.pageId]) ? ' \u00b7 an ending' : '');
+}
+
+/* --- Page turn: snapshot the old frame, wipe it away with a soft edge - */
+const snap = document.createElement('canvas');
+const snapCtx = snap.getContext('2d');
+function beginTransition(mode) {
+  if (snap.width !== canvas.width || snap.height !== canvas.height) {
+    snap.width = canvas.width; snap.height = canvas.height;
+  }
+  snapCtx.setTransform(1, 0, 0, 1, 0, 0);
+  snapCtx.clearRect(0, 0, snap.width, snap.height);
+  snapCtx.drawImage(canvas, 0, 0);
+  const wipe = !REDUCED && (mode === 'forward' || mode === 'back');
+  engine.transition = {
+    start: engine.now,
+    dur: wipe ? 750 : (REDUCED ? 200 : 420),
+    kind: wipe ? 'wipe' : 'fade',
+    dir: mode === 'back' ? -1 : 1
+  };
+}
+function drawTransition() {
+  const tr = engine.transition;
+  if (!tr) return;
+  const p = clamp((engine.now - tr.start) / tr.dur);
+  if (p >= 1 || snap.width !== canvas.width) { engine.transition = null; return; }
+  const cw = canvas.width, ch = canvas.height;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (tr.kind === 'fade') {
+    ctx.globalAlpha = 1 - ease.inOut(p);
+    ctx.drawImage(snap, 0, 0);
+    ctx.restore();
+    return;
+  }
+  const e = ease.inOut(p), d = tr.dir, s = Math.sin(Math.PI * p), sw = cw * 0.07;
+  const edge = d > 0 ? cw * (1 - e) : cw * e;      // forward: new page comes in from the right
+  ctx.save();
+  ctx.beginPath();
+  if (d > 0) ctx.rect(0, 0, edge, ch); else ctx.rect(edge, 0, cw - edge, ch);
+  ctx.clip();
+  ctx.drawImage(snap, 0, 0);
+  ctx.restore();
+  // a warm highlight on the turning page and a soft shadow on the new one
+  let g = ctx.createLinearGradient(edge, 0, edge - d * sw, 0);
+  g.addColorStop(0, 'rgba(255,232,190,' + (0.6 * s) + ')');
+  g.addColorStop(1, 'rgba(255,232,190,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(Math.min(edge, edge - d * sw), 0, sw, ch);
+  g = ctx.createLinearGradient(edge, 0, edge + d * sw * 1.6, 0);
+  g.addColorStop(0, 'rgba(40,20,8,' + (0.45 * s) + ')');
+  g.addColorStop(1, 'rgba(40,20,8,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(Math.min(edge, edge + d * sw * 1.6), 0, sw * 1.6, ch);
+  ctx.restore();
+}
+
+/* --- Canvas size: crisp, but light enough for any computer -------------
+   The backing store is capped (1.5 device pixels per CSS pixel, 1920 wide)
+   and scaled down further by `quality` if frames come too slowly. */
+const QUALITY = [1, 0.8, 0.65, 0.5];
+function resizeCanvas() {
+  const cssW = canvas.clientWidth || canvas.getBoundingClientRect().width || 960;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.round(Math.max(320, Math.min(1920, cssW * dpr) * engine.quality));
+  const h = Math.round(w * H / W);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    engine.scale = w / W;
+    invalidateCaches();
+    engine.holdUntil = performance.now() + 900;
+  }
+}
+/* Adaptive quality: if frames arrive slowly while the page is visible, draw
+   fewer pixels. It tries finer again when a new page opens, or after three
+   smooth seconds (at most three times per visit, so it cannot flicker). */
+function watchQuality(ts) {
+  const dt = ts - engine.lastTs;
+  engine.lastTs = ts;
+  if (dt > 0 && dt < 2000) engine.fps = engine.fps ? engine.fps * 0.9 + (1000 / dt) * 0.1 : 1000 / dt;
+  if (document.hidden || ts < engine.holdUntil || !(dt > 0)) return;
+  const f = engine.frameTimes;
+  f.push(dt);
+  if (f.length > 24) f.shift();
+  const mean = typicalFrame(f);
+  engine.slowRun = dt > 250 ? (engine.slowRun || 0) + 1 : 0;
+  engine.fastRun = dt < 24 ? (engine.fastRun || 0) + 1 : 0;
+  if (engine.quality < 1 && engine.fastRun >= 90 && (engine.ups || 0) < 3) {   // it was a slow start, not a slow machine
+    engine.ups = (engine.ups || 0) + 1;
+    setQuality(-1, ts);
+    return;
+  }
+  if (engine.slowRun >= 3 || (f.length >= 24 && mean > 55)) {
+    engine.qualityWhy = engine.slowRun >= 3 ? 'three frames over 250 ms' : 'frames averaging ' + Math.round(mean) + ' ms';
+    setQuality(1, ts);
+  }
+}
+/* Mean frame time, ignoring the two slowest (one-off hiccups). */
+function typicalFrame(f) {
+  const s = f.slice().sort((a, b) => a - b).slice(0, Math.max(1, f.length - 2));
+  return s.reduce((a, b) => a + b, 0) / s.length;
+}
+/* Step the render scale down (+1) or back up (-1) and rebuild the caches. */
+function setQuality(step, ts) {
+  const i = QUALITY.indexOf(engine.quality), j = clamp(i + step, 0, QUALITY.length - 1);
+  if (j === i) return;
+  engine.quality = QUALITY[j];
+  engine.frameTimes = [];
+  engine.slowRun = engine.fastRun = 0;
+  resizeCanvas();
+  engine.holdUntil = ts + 1500;
+  console.info('[story] drawing at ' + Math.round(engine.quality * 100) + '% size' + (step > 0 ? ' to keep the animation smooth (' + engine.qualityWhy + ')' : ''));
+}
+/* On a new page, try one step finer again if the last page ran smoothly
+   (a busy moment, or a hidden window, can make frames look slow). */
+function retryQuality() {
+  const f = engine.frameTimes;
+  if (engine.quality < 1 && f.length >= 24) {
+    if (typicalFrame(f) < 26) setQuality(-1, performance.now());
+  }
+}
+function showDebug() {
+  if (!engine.dbg) {
+    engine.dbg = document.createElement('div');
+    engine.dbg.className = 'debug';
+    document.body.appendChild(engine.dbg);
+  }
+  if (engine.now - (engine.dbgAt || 0) < 400) return;
+  engine.dbgAt = engine.now;
+  engine.dbg.textContent = Math.round(engine.fps) + ' fps \u00b7 draw ' + engine.drawMs.toFixed(1) + ' ms \u00b7 size ' +
+    Math.round(engine.quality * 100) + '% \u00b7 ' + canvas.width + '\u00d7' + canvas.height +
+    ' \u00b7 ' + engine.pageId + ' t ' + (engine.sim ? engine.sim.t.toFixed(2) : '0');
+}
+
+/* --- The clock: one requestAnimationFrame loop ------------------------ */
+function frame(ts) {
+  requestAnimationFrame(frame);             // first, so an error can never stop the book
+  watchQuality(ts);
+  engine.now = ts;
+  const page = story[engine.pageId];
+  const scene = scenes[page.scene];
+  const sim = clockNow(), t = sim.t;
+  // Sound cues crossed since the last frame (not after a skip or a long pause)
+  if (scene.cues && t > engine.lastT && t - engine.lastT < 0.5) {
+    for (const c of scene.cues) {
+      if (c.at > engine.lastT && c.at <= t && (!c.when || c.when(engine.state))) sound.play(c.sound);
+    }
+  }
+  engine.lastT = t;
+  momentSounds(sim);
+  if (!engine.lost) {
+    const a = performance.now();
+    ctx.setTransform(engine.scale, 0, 0, engine.scale, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    try {
+      scene.draw(ctx, t, engine.state, makeIO(sim));
+      if (sim.open) drawHints(ctx, scene, sim);
+    } catch (err) {
+      if (!engine.drawError) { console.error(err); engine.drawError = true; }
+    }
+    engine.drawMs = performance.now() - a;
+    drawTransition();
+  }
+  syncAct(sim);
+  if (!engine.uiShown && !sim.left && t >= page.duration) showUI();
+  if (DEBUG) showDebug();
+}
+
+/* --- Story checks: run once at start-up ------------------------------- */
+function allPaths() {
+  const out = [];
+  (function walk(id, path) {
+    if (!story[id] || path.includes(id)) return;
+    const p = path.concat(id);
+    if (isEnding(story[id])) { out.push(p); return; }
+    story[id].choices.forEach(c => walk(c.next, p));
+  })('start', []);
+  return out;
+}
+function validateStory() {
+  const problems = [];
+  const ids = Object.keys(story);
+  let moments = 0;
+  if (!story.start) problems.push('There is no "start" page.');
+  for (const id of ids) {
+    const page = story[id];
+    const scene = scenes[page.scene];
+    if (!scene) problems.push('Page "' + id + '" uses unknown scene "' + page.scene + '".');
+    if (page.text === undefined) problems.push('Page "' + id + '" has no text.');
+    if (!(page.duration >= 3 && page.duration <= 10)) console.warn('[story] Page "' + id + '" lasts ' + page.duration + 's (aim for 4-8).');
+    (page.choices || []).forEach(c => {
+      if (!story[c.next]) problems.push('Page "' + id + '": choice "' + c.label + '" points to missing page "' + c.next + '".');
+    });
+    (page.moments || []).forEach((m, mi) => {
+      moments++;
+      const name = 'Page "' + id + '" moment ' + (m.id || mi);
+      if (['tap', 'collect', 'mash'].indexOf(m.type) < 0) problems.push(name + ' has unknown type "' + m.type + '".');
+      const ats = Array.isArray(m.at) ? m.at : [m.at];
+      if (ats.some(a => !(a >= 0 && a <= page.duration))) problems.push(name + ' happens outside the page (0-' + page.duration + 's).');
+      if (m.type === 'collect' && !(m.count >= 1)) problems.push(name + ' needs a count.');
+      if (m.type === 'collect' && scene && !scene.targets) problems.push(name + ': scene "' + page.scene + '" has no targets().');
+    });
+  }
+  const reached = new Set();
+  const stack = ['start'];
+  while (stack.length) {
+    const id = stack.pop();
+    if (reached.has(id) || !story[id]) continue;
+    reached.add(id);
+    (story[id].choices || []).forEach(c => stack.push(c.next));
+  }
+  ids.filter(id => !reached.has(id)).forEach(id => problems.push('Page "' + id + '" cannot be reached from "start".'));
+  const canEnd = new Set(ids.filter(id => isEnding(story[id])));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const id of ids) {
+      if (!canEnd.has(id) && (story[id].choices || []).some(c => canEnd.has(c.next))) { canEnd.add(id); grew = true; }
+    }
+  }
+  ids.filter(id => !canEnd.has(id)).forEach(id => problems.push('Page "' + id + '" never leads to an ending.'));
+
+  const paths = allPaths();
+  const endings = ids.filter(id => isEnding(story[id])).length;
+  const decisions = ids.filter(id => (story[id].choices || []).length > 1).length;
+  problems.forEach(p => console.error('[story] ' + p));
+  console.info('[story] ' + ids.length + ' pages, ' + decisions + ' decision points, ' + endings + ' endings, ' +
+    moments + ' tap moments, ' + paths.length + ' paths' + (problems.length ? '' : ' \u2014 all checks passed') + '\n' +
+    paths.map(p => '  ' + p.join(' \u2192 ')).join('\n'));
+  return { problems, paths, endings, decisions, moments, pages: ids.length };
+}
+
+/* --- Input ------------------------------------------------------------ */
+function bindUI() {
+  ui.skip.addEventListener('click', e => act(stagePos(e)));
+  ui.actBtn.addEventListener('click', () => act(null));
+  ui.back.addEventListener('click', goBack);
+  ui.replay.addEventListener('click', replay);
+  ui.restart.addEventListener('click', restart);
+  ui.endRestart.addEventListener('click', restart);
+  ui.sound.addEventListener('click', () => {
+    const on = sound.toggle();
+    ui.sound.setAttribute('aria-pressed', String(on));
+    ui.soundLabel.textContent = on ? 'Sound on' : 'Sound off';
+    if (on) sound.play('choice');
+  });
+  window.addEventListener('keydown', e => {
+    engine.keyboardUser = true;
+    const idle = !document.activeElement || document.activeElement === document.body;
+    if (idle && !engine.uiShown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); act(null); }
+  });
+  window.addEventListener('pointerdown', () => { engine.keyboardUser = false; }, true);
+  if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(canvas);
+  window.addEventListener('resize', resizeCanvas);
+  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', updateMotionPref);
+  // If the graphics card resets, Chrome may drop the canvas; repaint everything when it comes back.
+  canvas.addEventListener('contextlost', e => { e.preventDefault(); engine.lost = true; });
+  canvas.addEventListener('contextrestored', () => { engine.lost = false; invalidateCaches(true); });
+}
+/* If the book cannot start, say so kindly instead of showing a blank page. */
+function showFatal(err) {
+  console.error(err);
+  try {
+    ui.text.textContent = 'Sorry! This storybook could not start in this browser. Please try reloading the page, or open it in another browser.';
+    ui.skip.hidden = true;
+  } catch (e) { /* nothing more we can do */ }
+}
+
+/* --- A small hook for testing every path from the console ------------- */
+window.storybook = {
+  story,
+  get page() { return engine.pageId; },
+  get state() { return engine.state; },
+  get t() { return engine.sim ? engine.sim.t : 0; },
+  get raw() { return pageTime(); },
+  get open() { return engine.sim && engine.sim.open ? engine.sim.open.key : null; },
+  get uiShown() { return engine.uiShown; },
+  get quality() { return engine.quality; },
+  go(id, state) { engine.history = []; openPage(id, withPageSet(state || INITIAL_STATE, id), 'restart'); },
+  act: () => act(null),
+  tap: (x, y) => act({ x, y }),
+  skip() { if (!(engine.sim && engine.sim.open)) act(null); },
+  /* Finish every moment and the page at once (for walking paths). */
+  finish() {
+    for (let n = 0; n < 60 && !engine.uiShown; n++) {
+      const sim = clockNow();
+      engine.log.push({ k: sim.open ? 'finish' : 'skip', at: pageTime() });
+      const s2 = clockNow();
+      if (!s2.left && s2.t >= story[engine.pageId].duration) showUI();
+    }
+    return engine.uiShown;
+  },
+  choose(i) { if (!engine.uiShown) this.finish(); choose(i); },
+  back: () => goBack(),
+  replay: () => replay(),
+  restart: () => restart(),
+  seek(raw) { engine.freezeAt = raw; },     // hold the picture at raw time (for checking frames)
+  play() { engine.now = performance.now(); engine.pageStart = engine.now - pageTime() * 1000; engine.freezeAt = null; },
+  paths: () => allPaths(),
+  validate: () => validateStory(),
+  /* Draw a page at raw time into any 2D context, with every moment
+     finishing by itself after `autoDelay` seconds. Returns the clock. */
+  render(c, id, raw, state, autoDelay = 0.6, log = []) {
+    const page = story[id], st = withPageSet(state || INITIAL_STATE, id);
+    const sim = simulate(expandMoments(page, st), page.duration, raw, log, autoDelay);
+    c.setTransform(engine.scale, 0, 0, engine.scale, 0, 0);
+    scenes[page.scene].draw(c, sim.t, st, makeIO(sim));
+    return sim;
+  },
+  /* A pixel hash of render() (determinism check). */
+  hashAt(id, raw, state, autoDelay) {
+    const c = document.createElement('canvas');
+    c.width = canvas.width; c.height = canvas.height;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    this.render(x, id, raw, state, autoDelay);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let h = 2166136261;
+    for (let i = 0; i < d.length; i += 4) { h ^= d[i] + (d[i + 1] << 8) + (d[i + 2] << 16); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  }
+};
+
+/* =====================================================================
+   3. HELPERS                     [SHARED v2 - identical in every Pip story]
+   ---------------------------------------------------------------------
+   3a math and timing, 3b colour and canvas, 3c maple leaves, 3d scenery
+   kit (light, motes, overlay), 3e the fox rig, 3f sound.
+   Performance rule: nothing here uses ctx.filter or full-screen blend
+   modes per frame. Soft things are painted small and scaled up, and
+   anything that does not move is painted once and cached.
+   The story's world section must define HORIZON and GROUND.
+   ===================================================================== */
+
+/* --- 3a. Math, seeded randomness, easing, timing ---------------------- */
+const TAU = Math.PI * 2;
+const mod = (a, m) => ((a % m) + m) % m;
+function clamp(v, a = 0, b = 1) { return v < a ? a : v > b ? b : v; }
+function lerp(a, b, k) { return a + (b - a) * k; }
+function seg(t, a, b) { return clamp((t - a) / (b - a)); }          // progress of t through [a, b]
+function smooth(t, a, b) { const k = seg(t, a, b); return k * k * (3 - 2 * k); }
+const ease = {
+  inOut: k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+  out: k => 1 - Math.pow(1 - k, 3),
+  in: k => k * k * k,
+  sine: k => -(Math.cos(Math.PI * k) - 1) / 2,
+  outBack: k => { const c = 1.6; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); },
+  linear: k => k
+};
+/* Seeded generator for one-off layouts (backgrounds, piles). */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/* Stateless hash: the same (i, seed) always gives the same 0..1 value.
+   Used at draw time instead of Math.random(), so every replay is identical. */
+function hash(i, seed = 0) {
+  let h = (Math.imul(i | 0, 374761393) + Math.imul(seed | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+/* Keyframes: track(t, [[t0, v0], [t1, v1], ...]) eased between keys. */
+function track(t, keys, ez = ease.inOut) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const [t0, v0] = keys[i - 1], [t1, v1] = keys[i];
+      return lerp(v0, v1, ez((t - t0) / (t1 - t0)));
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+/* Damped wobble after an impact: 1 at dt = 0, settling to 0. */
+function spring(dt, freq = 2.6, damp = 5) { return dt <= 0 ? 0 : Math.exp(-damp * dt) * Math.cos(TAU * freq * dt); }
+const wave = (t, f, ph = 0) => Math.sin(TAU * f * t + ph);
+/* Blinks and ear flicks on a seeded, irregular schedule (pure functions of t). */
+function blinkAt(t, seed = 0) {
+  const P = 3.6, i = Math.floor(t / P), d = t - (i * P + 0.5 + hash(i, seed) * 2.4);
+  return d > 0 && d < 0.2 ? Math.sin((d / 0.2) * Math.PI) : 0;
+}
+function earFlickAt(t, seed = 0) {
+  const P = 4.2, i = Math.floor(t / P), d = t - (i * P + 0.7 + hash(i, seed + 7) * 2.6);
+  return d > 0 && d < 0.32 ? Math.sin((d / 0.32) * Math.PI) * (hash(i, seed + 9) > 0.5 ? 1 : 0.6) : 0;
+}
+
+/* --- 3b. Colour and canvas utilities ---------------------------------- */
+const PAL = {
+  bark: '#3A2A1E', fox: '#E8743B', cream: '#FFF4E2', maple: '#C8322A',
+  gold: '#FFC877', moss: '#7C8240', amber: '#B8642E'
+};
+const LEAF_COLORS = ['#C8322A', '#B8642E', '#E8743B', '#D9902F', '#9E3A22', '#E2A13C', '#A8452A'];
+const _rgb = {};
+function hexRgb(h) {
+  return _rgb[h] || (_rgb[h] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+}
+function mixColor(a, b, k) {
+  const A = hexRgb(a), B = hexRgb(b);
+  return '#' + [0, 1, 2].map(i => Math.round(lerp(A[i], B[i], clamp(k))).toString(16).padStart(2, '0')).join('');
+}
+function rgba(hex, a) { const c = hexRgb(hex); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+
+/* Off-screen paintings that never change (sky, trees, pile) are cached per
+   size. `res` < 1 paints at lower resolution: drawn back at full size, the
+   picture comes out soft, which is how this book blurs (cheaply).
+   Off-screen canvases are painted on the CPU (willReadFrequently keeps
+   them there): with a graphics card, Chrome would otherwise compile a
+   pile of GPU shaders for all those paths and gradients before the first
+   picture appears. Each finished painting is uploaded once. */
+const OFFSCREEN = { willReadFrequently: true };
+const caches = new Map();
+function invalidateCaches(all) {
+  caches.clear();
+  if (all) for (const k in layers) delete layers[k];
+}
+function makeCanvas(w, h, res) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w * engine.scale * res));
+  c.height = Math.max(1, Math.ceil(h * engine.scale * res));
+  const x = c.getContext('2d', OFFSCREEN);
+  x.setTransform(engine.scale * res, 0, 0, engine.scale * res, 0, 0);
+  return { c, x };
+}
+function cached(key, w, h, paint, res = 1) {
+  let c = caches.get(key);
+  if (c) return c;
+  const m = makeCanvas(w, h, res);
+  paint(m.x);
+  caches.set(key, m.c);
+  return m.c;
+}
+/* A one-off soft layer (not cached): paint it small, then draw it at
+   full size into a cache with x.drawImage(lowres(...), 0, 0, w, h). */
+function lowres(w, h, res, paint) {
+  const m = makeCanvas(w, h, res);
+  paint(m.x);
+  return m.c;
+}
+/* A reusable scratch layer (cleared on each use), in logical units. */
+const layers = {};
+function scratch(name, w, h, res = 1) {
+  let L = layers[name];
+  const k = engine.scale * res;
+  const pw = Math.max(1, Math.ceil(w * k)), ph = Math.max(1, Math.ceil(h * k));
+  if (!L) { const c = document.createElement('canvas'); L = layers[name] = { c, x: c.getContext('2d', OFFSCREEN) }; }
+  if (L.c.width < pw || L.c.height < ph) { L.c.width = Math.max(L.c.width, pw); L.c.height = Math.max(L.c.height, ph); }
+  L.x.setTransform(1, 0, 0, 1, 0, 0);
+  L.x.globalCompositeOperation = 'source-over';
+  L.x.globalAlpha = 1;
+  L.x.clearRect(0, 0, pw + 2, ph + 2);
+  L.pw = pw; L.ph = ph; L.k = k;
+  return L;
+}
+
+/* Smooth closed (or open) curve through points [[x, y], ...] (Catmull-Rom). */
+function smoothPath(c, pts, closed = true) {
+  const n = pts.length;
+  c.moveTo(pts[0][0], pts[0][1]);
+  const count = closed ? n : n - 1;
+  for (let i = 0; i < count; i++) {
+    const p1 = pts[i], p2 = pts[(i + 1) % n];
+    const p0 = closed ? pts[(i - 1 + n) % n] : pts[Math.max(0, i - 1)];
+    const p3 = closed ? pts[(i + 2) % n] : pts[Math.min(n - 1, i + 2)];
+    c.bezierCurveTo(
+      p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+      p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6,
+      p2[0], p2[1]);
+  }
+  if (closed) c.closePath();
+}
+function polygon(c, pts) {
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath();
+}
+/* A tapered limb: a capsule from a (width wa) to b (width wb). */
+function limb(c, ax, ay, bx, by, wa, wb) {
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L, ny = dx / L, an = Math.atan2(ny, nx);
+  c.moveTo(ax + nx * wa / 2, ay + ny * wa / 2);
+  c.lineTo(bx + nx * wb / 2, by + ny * wb / 2);
+  c.arc(bx, by, wb / 2, an, an - Math.PI, true);
+  c.lineTo(ax - nx * wa / 2, ay - ny * wa / 2);
+  c.arc(ax, ay, wa / 2, an + Math.PI, an, true);
+  c.closePath();
+}
+function softEllipse(c, x, y, rx, ry, color, alpha) {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, ry / rx);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, rgba(color, alpha));
+  g.addColorStop(1, rgba(color, 0));
+  c.fillStyle = g;
+  c.fillRect(-rx, -rx, rx * 2, rx * 2);
+  c.restore();
+}
+
+/* --- 3c. Maple leaves -------------------------------------------------- */
+/* Unit maple leaf outline: tip up, centre at (0,0), five pointed lobes. */
+const MAPLE = (() => {
+  const lobes = [[0, 1], [0.95, 0.9], [-0.95, 0.9], [1.95, 0.6], [-1.95, 0.6]];
+  const pts = [];
+  const N = 150;
+  for (let i = 0; i < N; i++) {
+    const a = -Math.PI + (i / N) * TAU;                 // angle from "up"
+    let r = 0.15;
+    for (const [la, lh] of lobes) {
+      const d = Math.abs(a - la), w = 0.43;
+      if (d < w) r = Math.max(r, 0.15 + 0.35 * lh * Math.pow(1 - d / w, 1.55));
+    }
+    if (r > 0.2) r += 0.02 * Math.max(0, Math.sin(a * 15));   // small teeth
+    pts.push([Math.sin(a) * r, -Math.cos(a) * r]);
+  }
+  return pts;
+})();
+/* Draw a maple leaf. `flip` is an angle: the leaf turns over around its
+   long axis (cos < 0 shows the paler back). Size is roughly the leaf's width. */
+function drawMapleLeaf(c, x, y, size, rot, flip = 0, color = PAL.maple, alpha = 1) {
+  let fx = Math.cos(flip);
+  const back = fx < 0;
+  if (Math.abs(fx) < 0.07) fx = fx < 0 ? -0.07 : 0.07;
+  const base = back ? mixColor(color, '#F0C090', 0.35) : color;
+  c.save();
+  c.globalAlpha *= alpha;
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(size * fx, size);
+  const g = c.createRadialGradient(-0.06, -0.08, 0.02, 0, 0, 0.55);
+  g.addColorStop(0, mixColor(base, '#FFD08A', back ? 0.2 : 0.35));
+  g.addColorStop(1, mixColor(base, PAL.bark, 0.2));
+  c.fillStyle = g;
+  c.beginPath();
+  polygon(c, MAPLE);
+  c.fill();
+  c.strokeStyle = back ? 'rgba(255,244,226,0.35)' : 'rgba(110,24,16,0.35)';
+  c.lineWidth = 0.022;
+  c.lineCap = 'round';
+  c.beginPath();
+  for (const a of [0, 0.95, -0.95, 1.95, -1.95]) { c.moveTo(0, 0.1); c.lineTo(Math.sin(a) * 0.4, -Math.cos(a) * 0.4); }
+  c.stroke();
+  c.strokeStyle = mixColor(color, PAL.bark, 0.5);
+  c.lineWidth = 0.035;
+  c.beginPath();
+  c.moveTo(0, 0.1);
+  c.quadraticCurveTo(0.04, 0.3, -0.02, 0.46);
+  c.stroke();
+  c.restore();
+}
+/* A falling leaf from (x0,y0) at t0 to (x1,y1) at t1. It swings side to side like a
+   pendulum, tilts into each swing, lifts slightly at the end of a swing and flips over.
+   The swing fades out near the end, so the leaf lands exactly on target. */
+function leafFall(t, o) {
+  const k = seg(t, o.t0, o.t1);
+  const env = Math.pow(1 - k, 0.75) * smooth(k, 0, 0.12);
+  const amp = (o.amp === undefined ? 70 : o.amp) * env * (0.55 + 0.45 * MOTION);
+  const th = k * (o.swings || 3) * TAU + (o.phase || 0);
+  return {
+    x: lerp(o.x0, o.x1, k) + amp * Math.sin(th),
+    y: lerp(o.y0, o.y1, k) - amp * 0.3 * (1 - Math.cos(2 * th)) * 0.5,
+    rot: lerp(o.r0 || 0, o.r1 || 0, k) + 0.7 * Math.cos(th) * env,
+    flip: k * (o.flips === undefined ? 2 : o.flips) * TAU,
+    k
+  };
+}
+/* Leaves thrown out of a pile: launched up and out, slowed by air drag, then fluttering
+   down to the ground. A pure function of the time since the burst (dt). */
+const _landing = new Map();
+function burstLeaf(i, dt, ox, oy, groundY) {
+  const vx = (hash(i, 11) - 0.5) * 950 * (0.6 + 0.4 * MOTION);
+  const vy = -(380 + hash(i, 12) * 540) * (0.7 + 0.3 * MOTION);
+  const kd = 2.4, vt = 100 + hash(i, 13) * 60;
+  const gy = groundY + (hash(i, 14) - 0.5) * 50;
+  const sway = (25 + hash(i, 15) * 40) * (0.5 + 0.5 * MOTION), w = 2 + hash(i, 16) * 2, ph = hash(i, 17) * TAU;
+  const tApex = Math.log((vt - vy) / vt) / kd;
+  const posY = tt => oy + vt * tt + ((vy - vt) / kd) * (1 - Math.exp(-kd * tt));
+  const key = i + ':' + ox + ':' + oy + ':' + groundY + ':' + MOTION;
+  let tLand = _landing.get(key);
+  if (tLand === undefined) {
+    let a = tApex, b = tApex + 40;
+    for (let n = 0; n < 40; n++) { const m = (a + b) / 2; if (posY(m) < gy) a = m; else b = m; }
+    tLand = b;
+    _landing.set(key, tLand);
+  }
+  const tt = Math.min(Math.max(dt, 0), tLand);
+  const e = 1 - Math.exp(-kd * tt);
+  const flutter = smooth(tt, tApex * 0.6, tApex + 0.6);
+  return {
+    x: ox + (vx / kd) * e + sway * Math.sin(w * tt + ph) * flutter,
+    y: Math.min(gy, posY(tt)),
+    rot: hash(i, 18) * TAU + (hash(i, 19) - 0.5) * 6 * e + 0.6 * Math.cos(w * tt + ph) * flutter,
+    flip: tt * (2 + hash(i, 20) * 4),
+    size: 22 + hash(i, 21) * 18,
+    color: LEAF_COLORS[Math.floor(hash(i, 22) * LEAF_COLORS.length)],
+    landed: dt >= tLand
+  };
+}
+
+/* --- 3d. Scenery kit: trees, light shafts, motes, overlay --------------
+   A "look" describes the light of a place:
+   { sky: [4 colours top to horizon], sun: [x, y], sunCore, glow, far, mid,
+     haze, ground: [4 colours back to front], light (0..1), shadow,
+     hues? (tree crown colours), vignette? }                                 */
+const AUTUMN_HUES = ['#C8322A', '#D9902F', '#B8642E', '#E2A13C', '#9E3A22', '#C46A2A', '#D4A040'];
+
+/* A tree crown, painted in two passes: a soft body of overlapping glows,
+   shaded toward the sun, then hundreds of small leaf dabs for texture.
+   The sun is behind the trees, so the edges facing it glow. */
+function paintCrown(x, rng, cx, cy, rw, rh, color, L, detail) {
+  const hues = L.hues || AUTUMN_HUES;
+  const sa = Math.atan2(L.sun[1] - cy, L.sun[0] - cx), lx = Math.cos(sa), ly = Math.sin(sa);
+  for (let i = 0; i < 12 + detail * 6; i++) {
+    const a = rng() * TAU, d = Math.pow(rng(), 0.6), ox = Math.cos(a) * d, oy = Math.sin(a) * d;
+    const bx = cx + ox * rw, by = cy + oy * rh, r = (0.38 + rng() * 0.3) * Math.min(rw, rh) * (1 - d * 0.3);
+    const lit = clamp(0.5 + 0.5 * (ox * lx + oy * ly));
+    const col = mixColor(mixColor(color, L.shadow, 0.3 * (1 - lit)), L.glow, 0.25 * lit);
+    const g = x.createRadialGradient(bx, by, 0, bx, by, r);
+    g.addColorStop(0, rgba(col, 0.8)); g.addColorStop(0.55, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0));
+    x.fillStyle = g;
+    x.beginPath(); x.arc(bx, by, r, 0, TAU); x.fill();
+  }
+  const ds = detail * 0.9;
+  for (let i = 0; i < detail * 90; i++) {
+    const a = rng() * TAU, d = Math.sqrt(rng()), ox = Math.cos(a) * d, oy = Math.sin(a) * d;
+    const lit = clamp(0.45 + 0.6 * (ox * lx + oy * ly));
+    const hue = hues[Math.floor(rng() * hues.length)];
+    const col = mixColor(mixColor(mixColor(hue, color, 0.55), L.shadow, 0.4 * (1 - lit)), L.glow, 0.5 * lit * lit);
+    x.fillStyle = rgba(col, 0.45 + rng() * 0.4);
+    x.beginPath();
+    x.ellipse(cx + ox * rw * 1.05, cy + oy * rh * 1.05, (2 + rng() * 4) * ds, (1.5 + rng() * 2.5) * ds, rng() * TAU, 0, TAU);
+    x.fill();
+  }
+}
+function paintTrunk(x, bx, by, h, wb, wt, bend, col) {
+  x.fillStyle = col;
+  x.beginPath();
+  x.moveTo(bx - wb / 2, by);
+  x.quadraticCurveTo(bx - wb * 0.35 + bend, by - h * 0.5, bx - wt / 2 + bend * 1.4, by - h);
+  x.lineTo(bx + wt / 2 + bend * 1.4, by - h);
+  x.quadraticCurveTo(bx + wb * 0.35 + bend, by - h * 0.5, bx + wb / 2, by);
+  x.closePath();
+  x.fill();
+}
+/* A whole tree: trunk, a few branches reaching into the crown, the crown. */
+function paintTree(x, L, rng, bx, by, h, rw, tint, hazeMix, detail) {
+  const hues = L.hues || AUTUMN_HUES;
+  const hue = hues[Math.floor(rng() * hues.length)];
+  const col = mixColor(mixColor(hue, tint, 0.5), L.haze, hazeMix);
+  const trunk = mixColor(mixColor(L.bark || PAL.bark, tint, 0.3), L.haze, hazeMix * 0.9);
+  const bend = (rng() - 0.5) * 30, wb = rw * 0.17, top = by - h * 0.72;
+  paintTrunk(x, bx, by, h * 0.72, wb, wb * 0.45, bend, trunk);
+  x.strokeStyle = trunk; x.lineCap = 'round';
+  for (let b = 0; b < 3; b++) {
+    const k = 0.45 + b * 0.15 + rng() * 0.05, side = b % 2 ? 1 : -1;
+    const sx = bx + bend * k, sy = by - h * 0.72 * k;
+    x.lineWidth = wb * (0.35 - b * 0.07);
+    x.beginPath(); x.moveTo(sx, sy);
+    x.quadraticCurveTo(sx + side * rw * 0.3, sy - h * 0.08, sx + side * rw * (0.5 + rng() * 0.2), sy - h * (0.15 + rng() * 0.1));
+    x.stroke();
+  }
+  paintCrown(x, rng, bx + bend * 1.3, top - rw * 0.25, rw, rw * 0.85, col, L, detail);
+}
+
+/* Light shafts from the sun: two sets painted tiny (so they come out soft),
+   enlarged once into full-size caches, then cross-faded every frame.
+   (Enlarging a picture every frame is slow when Chrome draws in software;
+   copying one at its own size, with normal blending, is cheap.) */
+function shaftSet(L, set) {
+  return cached('shafts' + set + ':' + L.sky[0], W, H, y => y.drawImage(lowres(W, H, 0.1, x => {
+    const [sx, sy] = L.sun;
+    for (let i = 0; i < 5; i++) {
+      const a = 0.14 + i * 0.15 + hash(i, 41 + set) * 0.07, spread = 0.03 + hash(i, 42 + set) * 0.035, len = 1800;
+      const g = x.createLinearGradient(sx, sy, sx + Math.cos(a) * len, sy + Math.sin(a) * len);
+      g.addColorStop(0, rgba(L.glow, 0.3)); g.addColorStop(0.5, rgba(L.glow, 0.12)); g.addColorStop(1, rgba(L.glow, 0));
+      x.fillStyle = g;
+      x.beginPath();
+      x.moveTo(sx, sy);
+      x.lineTo(sx + Math.cos(a - spread) * len, sy + Math.sin(a - spread) * len);
+      x.lineTo(sx + Math.cos(a + spread) * len, sy + Math.sin(a + spread) * len);
+      x.closePath();
+      x.fill();
+    }
+  }), 0, 0, W, H));
+}
+function drawLightShafts(c, t, L, strength = 1) {
+  if (L.light * strength <= 0.05) return;
+  const mix = 0.5 + 0.5 * Math.sin(t * 0.35 * MOTION);
+  c.save();                         // normal blending: at this strength it looks like 'screen', at a fraction of the cost
+  c.globalAlpha = L.light * strength * (0.55 + 0.45 * mix);
+  c.drawImage(shaftSet(L, 0), 0, 0, W, H);
+  c.globalAlpha = L.light * strength * (0.55 + 0.45 * (1 - mix));
+  c.drawImage(shaftSet(L, 1), 0, 0, W, H);
+  c.restore();
+}
+/* Dust motes drifting through the light (positions are pure functions of t). */
+function moteSprite(col = '#FFE2AA') {
+  return cached('mote:' + col, 24, 24, x => {
+    const g = x.createRadialGradient(12, 12, 0, 12, 12, 12);
+    g.addColorStop(0, 'rgba(255,246,220,1)'); g.addColorStop(0.35, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0));
+    x.fillStyle = g; x.fillRect(0, 0, 24, 24);
+  });
+}
+function drawMotes(c, t, L, count = 60, col) {
+  const spr = moteSprite(col);
+  const n = Math.round(count * (REDUCED ? 0.4 : 1));
+  c.save();
+  c.globalCompositeOperation = 'screen';
+  for (let i = 0; i < n; i++) {
+    const vx = (5 + hash(i, 31) * 12) * MOTION, vy = -(3 + hash(i, 32) * 7) * MOTION, ph = hash(i, 33) * TAU;
+    const x = mod(hash(i, 34) * W + t * vx + 16 * Math.sin(t * (0.3 + hash(i, 35) * 0.4) + ph) * MOTION, W + 40) - 20;
+    const y = 180 + mod(hash(i, 36) * 680 + t * vy + 10 * Math.cos(t * 0.4 + ph) * MOTION, 700);
+    const near = clamp(1 - Math.hypot(x - L.sun[0], y - L.sun[1]) / 1400);
+    const tw = 0.6 + 0.4 * Math.sin(t * (1 + hash(i, 37) * 2) + ph);
+    const s = 3 + hash(i, 38) * 7;
+    c.globalAlpha = (0.15 + 0.7 * near) * tw * (0.35 + 0.65 * L.light);
+    c.drawImage(spr, x - s, y - s, s * 2, s * 2);
+  }
+  c.restore();
+}
+/* A few small leaves always drifting down in the distance. */
+function drawAmbientLeaves(c, t, L, n = 3, colors = LEAF_COLORS) {
+  const count = REDUCED ? 1 : n;
+  for (let i = 0; i < count; i++) {
+    const P = 7 + hash(i, 51) * 3, off = hash(i, 52) * P, k = mod(t + off, P);
+    const x0 = 250 + hash(i, 53) * 1100;
+    const f = leafFall(k, { x0, y0: -40, x1: x0 + 120 + hash(i, 54) * 160, y1: HORIZON + 30 + hash(i, 55) * 60, t0: 0, t1: P, swings: 3.5, amp: 45, flips: 3 });
+    const fade = smooth(k, 0, 0.6) * (1 - smooth(k, P - 0.8, P));
+    drawMapleLeaf(c, f.x, f.y, 16 + hash(i, 56) * 6, f.rot, f.flip, mixColor(colors[i % colors.length], L.haze, 0.35), 0.85 * fade);
+  }
+}
+/* Big out-of-focus leaves in the foreground corners (painted small = soft). */
+const FG_SIZES = [170, 150, 120];
+function fgLeafSprite(i, L, colors) {
+  const size = FG_SIZES[i];
+  const col = mixColor((colors || ['#B8642E', '#C8322A', '#9E3A22'])[i], L.shadow, 0.35);
+  return cached('fg' + i + ':' + L.sky[0] + col, size * 1.5, size * 1.5, x => {
+    drawMapleLeaf(x, size * 0.75, size * 0.75, size, 0, 0, col);
+  }, 0.22);
+}
+function drawForeground(c, t, L, colors, spots = [[95, 870, -0.7], [1530, 885, 0.75], [1300, 915, 0.25]]) {
+  spots.forEach(([x, y, r], i) => {
+    const spr = fgLeafSprite(i % 3, L, colors), sz = FG_SIZES[i % 3] * 1.5;
+    c.save();
+    c.translate(x, y);
+    c.rotate(r + 0.04 * Math.sin(t * 0.6 + i * 2) * MOTION);
+    c.drawImage(spr, -sz / 2, -sz / 2, sz, sz);
+    c.restore();
+  });
+}
+/* Colour grade. The strong soft-light grade is baked once into each cached
+   background (bakeGrade). Every frame, the actors only get one cached
+   overlay, copied at its own size: a light tint and the vignette. */
+function bakeGrade(x, L, amount = 1, keepAlpha = false, wrap = false) {   // wrap: a tile that repeats sideways, so the grade must not change with x
+  let copy = null;
+  if (keepAlpha) {                  // a cut-out painting: grade only what is painted
+    copy = document.createElement('canvas');
+    copy.width = x.canvas.width; copy.height = x.canvas.height;
+    copy.getContext('2d', OFFSCREEN).drawImage(x.canvas, 0, 0);
+  }
+  x.save();
+  x.globalCompositeOperation = 'soft-light';
+  const g = wrap ? x.createLinearGradient(0, 0, 0, H) : x.createLinearGradient(L.sun[0], L.sun[1] - 200, W, H);
+  g.addColorStop(0, rgba(L.glow, 0.5 * amount));
+  g.addColorStop(1, rgba(L.shadow, 0.45 * amount));
+  x.fillStyle = g;
+  x.fillRect(0, 0, W, H);
+  if (copy) {
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(copy, 0, 0);
+  }
+  x.restore();
+}
+function overlayFor(L) {
+  return cached('overlay:' + L.sky[0], W, H, x => {
+    const v = L.vignette || '#1E0E06';
+    const g = x.createLinearGradient(L.sun[0], L.sun[1] - 200, W, H);
+    g.addColorStop(0, rgba(L.glow, 0.12)); g.addColorStop(0.55, rgba(L.glow, 0)); g.addColorStop(1, rgba(L.shadow, 0.2));
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const vg = x.createRadialGradient(W / 2, H * 0.5, 380, W / 2, H * 0.52, 980);
+    vg.addColorStop(0, rgba(v, 0)); vg.addColorStop(1, rgba(v, 0.6));
+    x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  });
+}
+function drawOverlay(c, L) { c.drawImage(overlayFor(L), 0, 0, W, H); }
+/* Twinkling stars; `appear` 0..1 fades them in one by one. */
+function drawStars(c, t, appear, n = 70, top = 380) {
+  c.save();
+  c.fillStyle = '#FFF4E2';
+  for (let i = 0; i < n; i++) {
+    const a = smooth(appear, hash(i, 61) * 0.7, hash(i, 61) * 0.7 + 0.3);
+    if (a <= 0) continue;
+    const x = hash(i, 62) * W, y = Math.pow(hash(i, 63), 1.4) * top;
+    const tw = 0.65 + 0.35 * Math.sin(t * (1.2 + hash(i, 64) * 2.5) + i);
+    const r = 1 + hash(i, 65) * 1.8;
+    c.globalAlpha = a * tw;
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    if (r > 2.3) { c.globalAlpha = a * tw * 0.35; c.fillRect(x - r * 3, y - 0.5, r * 6, 1); c.fillRect(x - 0.5, y - r * 3, 1, r * 6); }
+  }
+  c.restore();
+}
+/* A soft round glow, from a cached sprite (cheap to draw many of). */
+function glowSprite(col) {
+  return cached('glow:' + col, 64, 64, x => {
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, rgba(col, 1)); g.addColorStop(0.25, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0));
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  }, 0.5);
+}
+function drawGlow(c, x, y, r, col, alpha = 1) {
+  if (alpha <= 0) return;
+  c.save();
+  c.globalAlpha *= alpha;
+  c.drawImage(glowSprite(col), x - r, y - r, r * 2, r * 2);
+  c.restore();
+}
+
+/* --- 3e. The fox rig ---------------------------------------------------
+   One rig draws Pip (age 0) and Mama (age 1). It is a small skeleton:
+   shoulder and hip points, two-bone legs, a neck to the head and a tail
+   spline. Every part is filled in the same coat colour so the fox reads as
+   one connected silhouette; no outlines. Local units: facing right, origin
+   on the ground under the middle of the body, y up is negative.
+   A pose with no y stands on the story's GROUND line.
+   ----------------------------------------------------------------------- */
+const SIL = '#000000';
+const FOX = { pip: '#E8743B', mama: '#D46530' };
+
+function foxProps(age) {
+  const a = clamp(age);
+  return {
+    half: lerp(23, 40, a),                       // half the shoulder-to-hip distance
+    shoulderH: lerp(37, 62, a), hipH: lerp(36, 60, a),
+    fU: lerp(18, 31, a), fL: lerp(20, 33, a),    // front leg: upper, lower
+    hU: lerp(21, 33, a), hL: lerp(18, 30, a),    // hind leg: thigh-to-hock, hock-to-paw
+    legW: lerp(12, 13.5, a),
+    neck: [lerp(13, 27, a), lerp(-20, -30, a)],  // head centre relative to the shoulder
+    head: lerp(1.28, 1.1, a), muzzle: lerp(0.92, 1.45, a), ear: lerp(1.08, 0.95, a),
+    tailLen: lerp(64, 102, a), tailW: lerp(25, 28, a),
+    chest: lerp(22, 26, a), back: lerp(15, 16, a)
+  };
+}
+const POSE = {
+  x: 0, y: null, scale: 2, facing: 1, age: 0, coat: null,
+  lift: 0,          // raised off the ground (jumps)
+  crouch: 0,        // 0 standing .. 1 belly to the ground
+  bow: 0,           // play bow: chest down, rump up
+  sit: 0,           // 0 .. 1 sitting
+  stretch: 0,       // leap stretch
+  pitch: 0,         // body rotation, + = nose up
+  gait: null,       // { kind: 'run'|'trot'|'walk'|'creep', phase, amt }
+  paws: null,       // extra paw offsets { fn:[dx,dy], ff, hn, hf }
+  headX: 0, headY: 0, headAng: 0, neckStretch: 0,
+  eyes: 'open', blink: 0, look: 0,
+  earPerk: 0, earBack: 0, earFlick: 0,
+  tailLift: 0, tailCurl: 0, tailSway: 0,
+  tailCoat: null,   // a different tail colour (e.g. a wet tail)
+  tailFluff: 1,     // tail width (a soggy tail is thinner)
+  breath: 0, squash: 0, mouth: 0,
+  parts: 'all'      // 'all' | 'body' (no tail) | 'tail'
+};
+const GAITS = {     // leg phase order: [front near, front far, hind near, hind far]
+  run:   { order: [0, 0.12, 0.5, 0.62], stride: 30, lift: 15, bob: 7, pitch: 0.09 },
+  trot:  { order: [0, 0.5, 0.5, 0], stride: 18, lift: 9, bob: 2.5, pitch: 0.02 },
+  walk:  { order: [0.25, 0.75, 0, 0.5], stride: 14, lift: 6, bob: 1.2, pitch: 0.01 },
+  creep: { order: [0.25, 0.75, 0, 0.5], stride: 12, lift: 8, bob: 0.6, pitch: 0 }
+};
+/* Gait phase for a distance travelled, so paws don't slide on the ground. */
+function gaitPhase(dist, kind, scale) { return dist / (2 * GAITS[kind].stride * scale); }
+
+/* Two-bone IK: the joint between a and b for bone lengths l1, l2.
+   bend +1 puts the joint on the forward side of the a-to-b line, -1 behind. */
+function ik(ax, ay, bx, by, l1, l2, bend) {
+  let dx = bx - ax, dy = by - ay, dist = Math.hypot(dx, dy) || 0.001;
+  const maxD = l1 + l2 - 0.01, minD = Math.abs(l1 - l2) + 0.01;
+  if (dist > maxD) { dx *= maxD / dist; dy *= maxD / dist; dist = maxD; }
+  if (dist < minD) { dx *= minD / dist; dy *= minD / dist; dist = minD; }
+  const a = Math.acos(clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1));
+  const base = Math.atan2(dy, dx);
+  const j1 = [ax + Math.cos(base + a) * l1, ay + Math.sin(base + a) * l1];
+  const j2 = [ax + Math.cos(base - a) * l1, ay + Math.sin(base - a) * l1];
+  const side = j => (j[0] - ax) * dy - (j[1] - ay) * dx;
+  const pick = side(j1) * bend >= 0 ? j1 : j2;
+  return { j: pick, other: pick === j1 ? j2 : j1, end: [ax + dx, ay + dy] };
+}
+const rot2 = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+
+/* Build the skeleton for a standing/moving fox. */
+function foxRig(pose) {
+  const p = Object.assign({}, POSE, pose);
+  if (p.y == null) p.y = GROUND;
+  const P = foxProps(p.age);
+  const G = p.gait ? GAITS[p.gait.kind] : null;
+  const ga = G ? (p.gait.amt === undefined ? 1 : p.gait.amt) : 0;
+  const ph = G ? p.gait.phase : 0;
+  const crouchK = 1 - p.crouch * 0.55;
+  const bob = G ? -G.bob * ga * (p.gait.kind === 'run' ? 0.5 + 0.5 * Math.sin(TAU * ph) : Math.abs(Math.sin(TAU * ph * 2))) : 0;
+  const half = P.half * (1 + p.stretch * 0.22) * (1 - p.sit * 0.2);
+  let S = [half - p.sit * half * 0.35, -(P.shoulderH * crouchK + p.sit * 10 - p.bow * 15) + bob - p.lift];
+  let Hp = [-half + p.sit * half * 0.45, -(P.hipH * crouchK - p.sit * (P.hipH - 15) + p.bow * 9) + bob - p.lift];
+  const pitch = p.pitch + (G ? G.pitch * ga * Math.sin(TAU * ph) : 0);
+  if (pitch) {
+    const m = [(S[0] + Hp[0]) / 2, (S[1] + Hp[1]) / 2];
+    const rs = rot2([S[0] - m[0], S[1] - m[1]], -pitch), rh = rot2([Hp[0] - m[0], Hp[1] - m[1]], -pitch);
+    S = [m[0] + rs[0], m[1] + rs[1]];
+    Hp = [m[0] + rh[0], m[1] + rh[1]];
+  }
+  const len = Math.hypot(S[0] - Hp[0], S[1] - Hp[1]);
+  const u = [(S[0] - Hp[0]) / len, (S[1] - Hp[1]) / len];
+  const d = [-u[1], u[0]];                                     // "down" across the body
+  const B = (base, a, dn) => [base[0] + u[0] * a + d[0] * dn, base[1] + u[1] * a + d[1] * dn];
+  const mid = [(S[0] + Hp[0]) / 2, (S[1] + Hp[1]) / 2];
+  const ang = Math.atan2(u[1], u[0]);
+  const chest = P.chest * (1 + 0.05 * p.breath), back = P.back * (1 + 0.03 * p.breath);
+
+  const torso = [
+    B(S, 4, -back * 0.9), B(mid, 0, -back * 0.78), B(Hp, 2, -back * 1.05), B(Hp, -12, -back * 0.35),
+    B(Hp, -15, 6), B(Hp, -7, chest * 0.85), B(mid, -4, chest * 0.72), B(S, 0, chest), B(S, 12, chest * 0.55), B(S, 15, 2)
+  ];
+
+  // Legs: shoulder and hip joints, paw targets on the ground (or tucked in the air)
+  const fJ = B(S, -1, 7), hJ = B(Hp, 1, 6);
+  const air = clamp(p.lift / 18);
+  const legs = {};
+  [['fn', fJ, 4, 0], ['ff', fJ, -9, 1], ['hn', hJ, -3, 2], ['hf', hJ, 9, 3]].forEach(([name, J, dx0, gi]) => {
+    const front = name[0] === 'f';
+    let gx = J[0] + dx0 + (front ? p.sit * 2 : p.sit * 16), gy = 0;
+    if (G) {
+      const q = ph + G.order[gi];
+      gx += -Math.cos(TAU * q) * G.stride / 2 * ga;
+      gy = -Math.max(0, Math.sin(TAU * q)) * G.lift * ga;
+    }
+    if (p.paws && p.paws[name]) { gx += p.paws[name][0]; gy += p.paws[name][1]; }
+    gy = Math.min(gy, 0);
+    const reach = front ? P.fU + P.fL : P.hU + P.hL;
+    const ax = front ? J[0] + 8 + p.stretch * 20 : J[0] - 6 - p.stretch * 22;
+    const ay = J[1] + reach * 0.82 - p.stretch * 12;
+    const tx = lerp(gx, ax, air), ty = lerp(gy, ay, air);
+    let sol, joint;
+    if (front) {
+      sol = ik(J[0], J[1], tx, ty, P.fU, P.fL, -1);
+      const w = clamp(-gy / 7) * (1 - air) + air * 0.3;       // lifted paws fold forward at the wrist
+      joint = [lerp(sol.j[0], sol.other[0], w), lerp(sol.j[1], sol.other[1], w)];
+    } else {
+      sol = ik(J[0], J[1], tx, ty, P.hU, P.hL, -1);           // hocks point backward
+      joint = sol.j;
+    }
+    legs[name] = { a: J, j: joint, b: sol.end, front };
+  });
+
+  // Head: follows the shoulder, partly following the body's tilt
+  const neckOff = rot2([P.neck[0] * (1 + p.neckStretch * 0.7) + p.headX + p.sit * 6, P.neck[1] * (1 - p.neckStretch * 0.25) + p.headY], ang * 0.5);
+  const Hc = [S[0] + neckOff[0], S[1] + neckOff[1]];
+  const head = {
+    x: Hc[0], y: Hc[1], ang: p.headAng + ang * 0.35, s: P.head, m: P.muzzle, ear: P.ear,
+    eyes: p.eyes, blink: p.blink, look: p.look, earPerk: p.earPerk, earBack: p.earBack, earFlick: p.earFlick, mouth: p.mouth
+  };
+  const neck = [B(S, -6, -back * 0.85), headPt(head, [-11, 3]), headPt(head, [8, 11]), B(S, 15, 3), B(S, 6, chest * 0.5)];
+
+  // Tail: a quadratic spline from the rump, drooping, curling up at the tip
+  const T0 = B(Hp, -11, -1);
+  const th0 = ang + Math.PI - 0.5 + p.tailLift + p.tailSway * 0.3;
+  const th1 = th0 + 0.7 + p.tailCurl + p.tailSway * 0.25;
+  const T1 = [T0[0] + Math.cos(th0) * P.tailLen * 0.5, T0[1] + Math.sin(th0) * P.tailLen * 0.5];
+  const T2 = [T1[0] + Math.cos(th1) * P.tailLen * 0.55, T1[1] + Math.sin(th1) * P.tailLen * 0.55];
+
+  const box = [-(P.half + P.tailLen + 30), -(P.shoulderH + 80 + p.lift), P.half + 75 + 20 * P.muzzle, 14];
+  return { kind: 'stand', p, P, S, Hp, u, d, B, mid, ang, torso, legs, head, neck, tail: [T0, T1, T2], box };
+}
+/* A point in head space -> body space. */
+function headPt(h, v) {
+  const r = rot2([v[0] * h.s, v[1] * h.s], h.ang);
+  return [h.x + r[0], h.y + r[1]];
+}
+/* Body space -> world, using the fox's position, facing, scale and squash. */
+function toWorld(R, v) {
+  const p = R.p;
+  return [p.x + p.facing * p.scale * (1 + p.squash * 0.5) * v[0], p.y + p.scale * (1 - p.squash) * v[1]];
+}
+/* Handy world anchors: 'headTop', 'mouth', 'nose', 'ear'. */
+const HEAD_ANCHORS = { headTop: m => [-1, -19], mouth: m => [13 + 13 * m, 6], nose: m => [12 + 17 * m, -3], ear: m => [-5, -16] };
+function anchor(R, name) { return toWorld(R, headPt(R.head, HEAD_ANCHORS[name](R.head.m))); }
+
+/* Paint a standing fox (mode 'color', or 'sil' for the flat silhouette). */
+function drawFox(c, R, mode) {
+  const sil = mode === 'sil', p = R.p, P = R.P;
+  const coat = p.coat || FOX.pip;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  const tailW = P.tailW * p.tailFluff, tailCoat = p.tailCoat || coat;
+  if (p.parts === 'tail') { drawTail(c, R.tail, tailW, tailCoat, sil, p.tailSway); c.restore(); return; }
+  const far = sil ? SIL : mixColor(coat, PAL.bark, 0.28);
+  drawLeg(c, R.legs.ff, P, far, sil, true);
+  drawLeg(c, R.legs.hf, P, far, sil, true);
+  if (p.parts !== 'body') drawTail(c, R.tail, tailW, tailCoat, sil, p.tailSway);
+
+  // Body, haunch, shoulder and neck share one gradient so they merge into one shape
+  let fill = SIL;
+  if (!sil) {
+    const top = R.B(R.mid, 0, -P.back), bot = R.B(R.mid, 0, P.chest);
+    fill = c.createLinearGradient(top[0] - 10, top[1], bot[0] + 10, bot[1]);
+    fill.addColorStop(0, mixColor(coat, '#FFC27A', 0.35));
+    fill.addColorStop(0.55, coat);
+    fill.addColorStop(1, mixColor(coat, PAL.bark, 0.3));
+  }
+  c.fillStyle = fill;
+  c.beginPath(); smoothPath(c, R.torso); c.fill();
+  c.beginPath(); smoothPath(c, R.neck); c.fill();
+  const hc = R.B(R.Hp, -3, 6), sc = R.B(R.S, 2, 8);
+  c.beginPath(); c.ellipse(hc[0], hc[1], P.half * 0.62, P.half * 0.55, R.ang + 0.3, 0, TAU); c.fill();
+  c.beginPath(); c.ellipse(sc[0], sc[1], P.half * 0.42, P.half * 0.5, R.ang, 0, TAU); c.fill();
+
+  if (!sil) {
+    // Cream chest and throat, clipped to the body so the edge stays soft and inside
+    c.save();
+    c.beginPath(); smoothPath(c, R.torso); smoothPath(c, R.neck); c.clip('nonzero');
+    c.beginPath();
+    polygon(c, [headPt(R.head, [9, 11]), headPt(R.head, [2, 15]), R.B(R.S, 16, 2), R.B(R.S, 7, P.chest * 0.8), R.B(R.S, -3, P.chest * 0.5), headPt(R.head, [-7, 11])]);
+    softFill(c, PAL.cream, 1.6);
+    c.globalAlpha = 0.55;
+    c.beginPath(); c.ellipse(...R.B(R.mid, -2, P.chest * 0.85), P.half * 0.7, 4, R.ang, 0, TAU);
+    softFill(c, PAL.cream, 1.6);
+    c.restore();
+  }
+  drawLeg(c, R.legs.hn, P, coat, sil, false);
+  drawLeg(c, R.legs.fn, P, coat, sil, false);
+  drawHead(c, R.head, coat, sil);
+  c.restore();
+}
+/* A leg: tapered upper segment in coat colour, lower segment fading into a dark sock, and a paw. */
+function drawLeg(c, leg, P, coat, sil, far) {
+  const w = P.legW, front = leg.front;
+  const w0 = front ? w * 1.1 : w * 1.45, w1 = w * 0.72, w2 = w * 0.6;
+  const sock = sil ? SIL : (far ? '#2A1D15' : PAL.bark);
+  c.fillStyle = sil ? SIL : coat;
+  c.beginPath(); limb(c, leg.a[0], leg.a[1], leg.j[0], leg.j[1], w0, w1); c.fill();
+  if (sil) c.fillStyle = SIL;
+  else {
+    const g = c.createLinearGradient(leg.j[0], leg.j[1], leg.b[0], leg.b[1]);
+    g.addColorStop(0, coat); g.addColorStop(front ? 0.1 : 0.05, coat);
+    g.addColorStop(front ? 0.45 : 0.35, sock); g.addColorStop(1, sock);
+    c.fillStyle = g;
+  }
+  c.beginPath(); limb(c, leg.j[0], leg.j[1], leg.b[0], leg.b[1], w1, w2); c.fill();
+  c.fillStyle = sock;
+  c.beginPath(); c.ellipse(leg.b[0] + 2.5, leg.b[1] - 1.2, w * 0.62, w * 0.36, 0, 0, TAU); c.fill();
+}
+
+/* The head, drawn in head space (facing right, centre of the skull at 0,0). */
+function drawHead(c, h, coat, sil) {
+  const m = h.m, nx = 13 + 18 * m;
+  c.save();
+  c.translate(h.x, h.y);
+  c.rotate(h.ang);
+  c.scale(h.s, h.s);
+  drawEar(c, h, [-6, -12.5], -0.14, coat, sil, true);
+  const shape = [[-16, -1], [-13, -11], [-4, -16], [6, -15], [13, -10], [13 + 9 * m, -5.5], [13 + 16 * m, -2.2],
+    [nx, 1.5], [13 + 14 * m, 6.2], [12, 9.5], [5, 14], [-4, 17], [-9, 15.5], [-13, 18.5], [-15, 12], [-17.5, 4]];
+  if (sil) c.fillStyle = SIL;
+  else {
+    const g = c.createRadialGradient(-3, -11, 2, 2, 0, 30);
+    g.addColorStop(0, mixColor(coat, '#FFC27A', 0.4)); g.addColorStop(0.55, coat); g.addColorStop(1, mixColor(coat, PAL.bark, 0.25));
+    c.fillStyle = g;
+  }
+  c.beginPath(); smoothPath(c, shape); c.fill();
+  if (!sil) {
+    // cream lower jaw and cheek ruff
+    c.save();
+    c.beginPath(); smoothPath(c, shape); c.clip();
+    c.beginPath();
+    smoothPath(c, [[nx - 0.5, 2.6], [13 + 10 * m, 3.6], [11, 3.2], [3, 5.2], [-6, 6.8], [-13, 8.4], [-20, 14], [-8, 24], [10, 17], [13 + 14 * m, 9]]);
+    softFill(c, PAL.cream, 0.9);
+    c.restore();
+  }
+  drawEar(c, h, [3, -13], 0, coat, sil, false);
+  if (!sil) {
+    softEllipse(c, 3, 7, 6, 3.5, '#F08A6A', 0.28);                     // warm cheek
+    const ex = 7, ey = -4.5, closed = h.eyes === 'sleep' || h.blink > 0.85;
+    c.strokeStyle = '#24170F'; c.lineCap = 'round'; c.lineWidth = 1.6;
+    if (h.eyes === 'happy') {
+      c.beginPath(); c.moveTo(ex - 4, ey + 1.2); c.quadraticCurveTo(ex, ey - 3.6, ex + 4, ey + 0.6); c.stroke();
+    } else if (closed) {
+      c.beginPath(); c.moveTo(ex - 4, ey - 0.4); c.quadraticCurveTo(ex, ey + 2.8, ex + 4, ey - 0.8); c.stroke();
+    } else {
+      const ry = 3.5 * (1 - h.blink) * (h.eyes === 'peek' ? 0.55 : 1);
+      c.fillStyle = '#24170F';
+      c.beginPath(); c.ellipse(ex, ey, 3.8, Math.max(0.6, ry), -0.15, 0, TAU); c.fill();
+      if (ry > 1.6) {
+        c.fillStyle = '#FFF4E2';
+        c.beginPath(); c.arc(ex + 1.3 + h.look, ey - 1.3, 1.2, 0, TAU); c.fill();
+      }
+      if (h.eyes === 'peek') {                                           // heavy sleepy lid
+        c.strokeStyle = mixColor(coat, PAL.bark, 0.5);
+        c.beginPath(); c.moveTo(ex - 4.2, ey - ry + 0.2); c.quadraticCurveTo(ex, ey - ry - 1.4, ex + 4.2, ey - ry); c.stroke();
+      }
+    }
+    c.strokeStyle = 'rgba(58,42,30,0.35)'; c.lineWidth = 1.2;           // fox "tear" mark
+    c.beginPath(); c.moveTo(ex + 3.8, ey + 0.8); c.quadraticCurveTo(ex + 6, ey + 2.5, ex + 8, ey + 5); c.stroke();
+    c.fillStyle = '#2A1C14';                                             // nose
+    c.beginPath(); c.ellipse(nx - 1.3, 0.3, 3.3, 2.6, 0.2, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,244,226,0.5)';
+    c.beginPath(); c.arc(nx - 2.2, -0.9, 0.8, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(58,42,30,0.6)'; c.lineWidth = 1.1;             // mouth
+    c.beginPath(); c.moveTo(13 + 14 * m, 5.6); c.quadraticCurveTo(13 + 11 * m, 7.6, 13 + 7 * m, 6.6); c.stroke();
+    if (h.mouth > 0.05) {
+      c.fillStyle = '#5A2A22';
+      c.beginPath(); c.moveTo(13 + 14 * m, 5.6); c.quadraticCurveTo(13 + 10 * m, 6 + 6 * h.mouth, 13 + 6 * m, 6.4); c.closePath(); c.fill();
+    }
+  }
+  c.restore();
+}
+/* An ear: tall and pointed, with a dark back toward the tip and a pale inside. */
+function drawEar(c, h, base, extra, coat, sil, far) {
+  const a = -0.22 + extra - h.earBack * 0.9 - h.earFlick * 0.45 + h.earPerk * 0.2;
+  c.save();
+  c.translate(base[0], base[1]);
+  c.rotate(a);
+  c.scale(h.ear, h.ear);
+  c.beginPath();
+  c.moveTo(-7, 2);
+  c.quadraticCurveTo(-6.5, -14, 0.5, -26);
+  c.quadraticCurveTo(6.5, -13, 7.5, 2);
+  c.quadraticCurveTo(0, 5, -7, 2);
+  c.fillStyle = sil ? SIL : (far ? mixColor(coat, PAL.bark, 0.3) : coat);
+  c.fill();
+  if (!sil) {
+    c.save();
+    c.clip();
+    const g = c.createLinearGradient(0, -11, 0, -22);
+    g.addColorStop(0, 'rgba(58,36,24,0)'); g.addColorStop(1, 'rgba(58,36,24,0.95)');
+    c.fillStyle = g; c.fillRect(-10, -30, 20, 22);
+    if (!far) {
+      c.fillStyle = '#F3CBA9';
+      c.beginPath(); c.moveTo(-3.2, 1); c.quadraticCurveTo(-3, -9, 0.6, -18); c.quadraticCurveTo(3.4, -8, 4, 1); c.closePath(); c.fill();
+      softEllipse(c, 0.4, -1, 5.5, 5, PAL.cream, 0.9);
+    }
+    c.restore();
+  }
+  c.restore();
+}
+/* The tail: a bushy spline, widest in the middle, with a cream tip. */
+function drawTail(c, T, W, coat, sil, sway = 0) {
+  const [P0, P1, P2] = T, N = 24, left = [], right = [];
+  let tip = P2, tipAng = 0, tipW = W / 2;
+  for (let i = 0; i <= N; i++) {
+    const s = i / N, a = 1 - s;
+    const x = a * a * P0[0] + 2 * a * s * P1[0] + s * s * P2[0];
+    const y = a * a * P0[1] + 2 * a * s * P1[1] + s * s * P2[1];
+    const tx = 2 * a * (P1[0] - P0[0]) + 2 * s * (P2[0] - P1[0]);
+    const ty = 2 * a * (P1[1] - P0[1]) + 2 * s * (P2[1] - P1[1]);
+    const tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+    const w = W * (0.45 + 0.6 * Math.sin(Math.PI * Math.min(1, s * 0.82 + 0.03))) * (1 + 0.05 * Math.sin(s * 37)) * (1 + sway * 0.06) / 2;
+    left.push([x + nx * w, y + ny * w]);
+    right.push([x - nx * w, y - ny * w]);
+    if (i === N) { tip = [x, y]; tipAng = Math.atan2(ty, tx); tipW = w; }
+  }
+  c.beginPath();
+  c.moveTo(left[0][0], left[0][1]);
+  for (let i = 1; i <= N; i++) c.lineTo(left[i][0], left[i][1]);
+  c.arc(tip[0], tip[1], tipW, tipAng + Math.PI / 2, tipAng - Math.PI / 2, true);
+  for (let i = N; i >= 0; i--) c.lineTo(right[i][0], right[i][1]);
+  c.closePath();
+  if (sil) { c.fillStyle = SIL; c.fill(); return; }
+  const g = c.createLinearGradient(P0[0], P0[1], P2[0], P2[1]);
+  g.addColorStop(0, coat); g.addColorStop(1, mixColor(coat, PAL.bark, 0.18));
+  c.fillStyle = g;
+  c.fill();
+  c.save();
+  c.clip();
+  const cx = tip[0] + Math.cos(tipAng) * tipW * 0.3, cy = tip[1] + Math.sin(tipAng) * tipW * 0.3;
+  const rg = c.createRadialGradient(cx, cy, 0, cx, cy, W * 1.35);
+  rg.addColorStop(0, PAL.cream); rg.addColorStop(0.6, PAL.cream); rg.addColorStop(0.82, 'rgba(255,244,226,0)');
+  c.fillStyle = rg;
+  c.fillRect(cx - W * 1.5, cy - W * 1.5, W * 3, W * 3);
+  c.restore();
+}
+
+/* A fox curled up asleep: a soft mound of body, the tail wrapped around the
+   front, front paws tucked under the chin and the head resting on them. */
+function foxCurledRig(pose) {
+  const p = Object.assign({
+    x: 0, y: null, scale: 2, facing: 1, age: 0, coat: null, breath: 0, squash: 0,
+    eyes: 'sleep', blink: 0, look: 0, headAng: 0.22, headLift: 0, earBack: 0.35, earFlick: 0, earPerk: 0,
+    tailSway: 0, mouth: 0
+  }, pose);
+  if (p.y == null) p.y = GROUND;
+  const P = foxProps(p.age), k = lerp(1, 1.32, p.age);
+  const head = {
+    x: 31 * k + (P.muzzle - 1) * 4, y: -21 * k - p.headLift + p.breath * 0.8, ang: p.headAng, s: P.head * 0.98,
+    m: P.muzzle, ear: P.ear, eyes: p.eyes, blink: p.blink, look: p.look,
+    earPerk: p.earPerk, earBack: p.earBack, earFlick: p.earFlick, mouth: p.mouth
+  };
+  return { kind: 'curl', p, P, k, head, box: [-75 * k, -62 * k - 40, 70 * k + 30, 16] };
+}
+function drawFoxCurled(c, R, mode) {
+  const p = R.p, P = R.P, k = R.k, sil = mode === 'sil';
+  const coat = p.coat || FOX.pip, by = 1 + 0.035 * p.breath;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  const mound = [[-48, 0], [-52, -16], [-42, -35], [-19, -46], [8, -47], [30, -39], [45, -23], [49, -7], [44, 0]]
+    .map(([x, y]) => [x * k, y * k * by]);
+  if (sil) c.fillStyle = SIL;
+  else {
+    const g = c.createLinearGradient(-20 * k, -48 * k, 10 * k, 4);
+    g.addColorStop(0, mixColor(coat, '#FFC27A', 0.35)); g.addColorStop(0.55, coat); g.addColorStop(1, mixColor(coat, PAL.bark, 0.32));
+    c.fillStyle = g;
+  }
+  c.beginPath(); smoothPath(c, mound); c.fill();
+  if (!sil) {
+    c.save();
+    c.beginPath(); smoothPath(c, mound); c.clip();
+    softEllipse(c, -24 * k, -28 * k * by, 24 * k, 17 * k, mixColor(coat, '#FFC27A', 0.55), 0.5);   // haunch, lit
+    softEllipse(c, -4 * k, -24 * k * by, 10 * k, 22 * k, mixColor(coat, PAL.bark, 0.4), 0.35);     // soft fold in front of the thigh
+    softEllipse(c, 38 * k, -14 * k * by, 13 * k, 11 * k, PAL.cream, 0.95);                          // chest under the chin
+    c.restore();
+  }
+  // tucked front paws
+  const sock = sil ? SIL : PAL.bark;
+  [[[22 * k, -9 * k], [45 * k, -7 * k], true], [[26 * k, -6 * k], [51 * k, -4 * k], false]].forEach(([a, b, far]) => {
+    if (sil) c.fillStyle = SIL;
+    else {
+      const g = c.createLinearGradient(a[0], 0, b[0], 0);
+      g.addColorStop(0, far ? mixColor(coat, PAL.bark, 0.28) : coat); g.addColorStop(0.45, far ? mixColor(coat, PAL.bark, 0.28) : coat);
+      g.addColorStop(0.75, sock); g.addColorStop(1, sock);
+      c.fillStyle = g;
+    }
+    c.beginPath(); limb(c, a[0], a[1], b[0], b[1], 9 * k, 7 * k); c.fill();
+  });
+  drawHead(c, R.head, coat, sil);
+  // the bushy tail wraps round the front; its cream tip tucks under the chin
+  const T = [[-46 * k, -24 * k], [-34 * k, 6 * k], [50 * k, -4 * k]], tw = P.tailW * 0.95 * k;
+  if (!sil) {                                   // soft occlusion where the tail lies against the body
+    c.save();
+    c.beginPath(); smoothPath(c, mound); c.clip();
+    c.globalAlpha = 0.07;
+    drawTail(c, T.map(([x, y]) => [x + 2 * k, y - 6 * k]), tw * 1.35, coat, true);
+    c.globalAlpha = 0.1;
+    drawTail(c, T.map(([x, y]) => [x + 2 * k, y - 4 * k]), tw * 1.12, coat, true);
+    c.restore();
+  }
+  drawTail(c, T, tw, mixColor(coat, '#FFB070', 0.12), sil, p.tailSway);
+  c.restore();
+}
+
+/* Paint a fox off-screen, add a gold rim light (silhouette minus itself shifted
+   away from the sun), a long soft shadow toward the front-right and a contact
+   shadow, then lay it into the picture. The silhouette is the colour
+   layer's own outline, shrunk to half and quarter size: scaled back up for
+   the rim and the shadow, its edges come out soft. Any creature can be
+   drawn this way: give its rig { p, box, paint(c, R, mode), shadowW? }. */
+function renderFox(c, R, L, o = {}) {
+  const p = R.p;
+  const sx = p.facing * p.scale * (1 + p.squash * 0.5), sy = p.scale * (1 - p.squash);
+  const x0 = p.x + sx * R.box[0], x1 = p.x + sx * R.box[2], pad = 18;
+  const bx = Math.min(x0, x1) - pad, bw = Math.abs(x1 - x0) + pad * 2;
+  const by = p.y + sy * R.box[1] - pad, bh = sy * (R.box[3] - R.box[1]) + pad * 2;
+  const paint = R.paint || (R.kind === 'curl' ? drawFoxCurled : drawFox);
+  const A = scratch('foxA', bw, bh), S = scratch('foxS', bw, bh, 0.5);
+  A.x.setTransform(A.k, 0, 0, A.k, -bx * A.k, -by * A.k);
+  paint(A.x, R, 'color');
+  S.x.drawImage(A.c, 0, 0, A.pw, A.ph, 0, 0, S.pw, S.ph);
+  S.x.globalCompositeOperation = 'source-in';
+  S.x.fillStyle = SIL;
+  S.x.fillRect(0, 0, S.pw, S.ph);
+  S.x.globalCompositeOperation = 'source-over';
+  const tint = o.tint !== undefined ? o.tint : L.tint;   // night: wash the coat in moonlight before the rim
+  if (tint) {
+    A.x.setTransform(1, 0, 0, 1, 0, 0);
+    A.x.globalCompositeOperation = 'source-atop';
+    A.x.fillStyle = tint; A.x.fillRect(0, 0, A.pw, A.ph);
+    A.x.globalCompositeOperation = 'source-over';
+  }
+  const lit = L.light * (o.rim === undefined ? 1 : o.rim);
+  if (lit > 0.02) {
+    const Rm = scratch('foxR', bw, bh, 0.5);
+    Rm.x.drawImage(S.c, 0, 0);
+    Rm.x.globalCompositeOperation = 'destination-out';
+    Rm.x.drawImage(S.c, 2.4 * p.scale * S.k, 1.9 * p.scale * S.k);
+    Rm.x.globalCompositeOperation = 'source-in';
+    Rm.x.fillStyle = mixColor(L.rim || L.glow, '#FFF1D0', 0.45);
+    Rm.x.fillRect(0, 0, Rm.pw, Rm.ph);
+    A.x.setTransform(1, 0, 0, 1, 0, 0);
+    A.x.globalCompositeOperation = 'source-atop';
+    A.x.globalAlpha = 0.9 * lit;
+    A.x.drawImage(Rm.c, 0, 0, Rm.pw, Rm.ph, 0, 0, Rm.pw * A.k / Rm.k, Rm.ph * A.k / Rm.k);
+    A.x.globalAlpha = 1;
+    A.x.globalCompositeOperation = 'source-over';
+  }
+  const gy = o.ground === undefined ? p.y : o.ground;
+  if (o.shadow !== false) {
+    const up = clamp((gy - p.y) / 160 + (p.lift || 0) / 50);
+    const Q = scratch('foxQ', bw, bh, up > 0.4 ? 0.12 : 0.25);
+    Q.x.drawImage(S.c, 0, 0, S.pw, S.ph, 0, 0, S.pw * Q.k / S.k, S.ph * Q.k / S.k);
+    c.save();
+    c.globalAlpha = 0.3 * (0.35 + 0.65 * L.light) * (1 - up * 0.5) * (o.shadowAlpha === undefined ? 1 : o.shadowAlpha);
+    c.transform(1, 0, -0.85, -0.26, 0.85 * gy, 1.26 * gy);
+    c.drawImage(Q.c, 0, 0, Q.pw, Q.ph, bx, by, Q.pw / Q.k, Q.ph / Q.k);
+    c.restore();
+    const sw = R.shadowW != null ? R.shadowW : (R.kind === 'curl' ? 54 * R.k : 40 * (1 + p.age * 0.4));
+    softEllipse(c, p.x + 6 * p.scale, gy + 2, sw * p.scale * (1 - up * 0.4),
+      9 * p.scale, L.shadow, 0.5 * (1 - up * 0.7) * (o.shadowAlpha === undefined ? 1 : o.shadowAlpha));
+  }
+  if (o.clip) { c.save(); c.beginPath(); o.clip(c); c.clip(); }
+  c.drawImage(A.c, 0, 0, A.pw, A.ph, bx, by, A.pw / A.k, A.ph / A.k);
+  if (o.clip) c.restore();
+  return { x: bx, y: by, w: bw, h: bh };
+}
+/* A leaf held by a fox ('headTop' = hat, 'mouth', 'nose', 'ear'), drawn with
+   the rig's own transforms so it moves exactly with the head. */
+function drawAttachedLeaf(c, R, where, o = {}) {
+  const p = R.p, h = R.head, m = h.m, col = o.color || PAL.maple, al = o.alpha === undefined ? 1 : o.alpha;
+  const wob = o.wobble || 0;
+  if (al <= 0) return;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  c.translate(h.x, h.y);
+  c.rotate(h.ang);
+  c.scale(h.s, h.s);
+  if (where === 'headTop') {
+    c.translate(-1, -18.5); c.rotate(-0.12 + wob); c.scale(1, 0.52);
+    drawMapleLeaf(c, 0, 0, 42, Math.PI, 0.25, col, al);
+  } else if (where === 'mouth') {
+    const sz = 30, r = 2.35 + wob, st = rot2([0, 0.46 * sz], r);
+    drawMapleLeaf(c, 13 + 13 * m - st[0], 6 - st[1], sz, r, 0.35, col, al);
+  } else if (where === 'nose') {
+    c.translate(10 + 14 * m, -6.5); c.rotate(-0.28 + wob); c.scale(1, 0.55);
+    drawMapleLeaf(c, 0, 0, 34, Math.PI * 0.92, 0.2, col, al);
+  } else if (where === 'ear') {
+    c.translate(-5, -16); c.rotate(-0.95 + wob);
+    drawMapleLeaf(c, 0, 0, 27, 0.2, 0.3, col, al);
+  }
+  c.restore();
+}
+
+/* Idle life shared by every standing fox (and friends). */
+function idle(t, seed = 1) {
+  return {
+    blink: blinkAt(t, seed),
+    earFlick: earFlickAt(t, seed) * (0.5 + 0.5 * MOTION),
+    breath: Math.sin(t * TAU * 0.33 + seed),
+    tailSway: Math.sin(t * TAU * 0.35 + seed) * 0.45 * MOTION
+  };
+}
+/* Put a fox's head centre at (tx, ty) by moving the whole fox. */
+function placeHead(pose, tx, ty) {
+  const R = foxRig(pose), h = toWorld(R, [R.head.x, R.head.y]);
+  return Object.assign({}, pose, { x: (pose.x || 0) + tx - h[0], y: (pose.y == null ? GROUND : pose.y) + ty - h[1] });
+}
+/* Find head offsets (headX, headY) that bring a fox's anchor onto a target
+   point. Solved once per key by a few correction steps, then remembered. */
+const _reach = new Map();
+function reach(key, pose, name, target) {
+  let r = _reach.get(key);
+  if (!r) {
+    r = { hx: pose.headX || 0, hy: pose.headY || 0 };
+    for (let i = 0; i < 10; i++) {
+      const a = anchor(foxRig(Object.assign({}, pose, { headX: r.hx, headY: r.hy })), name);
+      r.hx += (target[0] - a[0]) / (pose.scale * (pose.facing || 1));
+      r.hy += (target[1] - a[1]) / pose.scale;
+    }
+    _reach.set(key, r);
+  }
+  return r;
+}
+/* Fill the current path with a soft edge: two faint strokes, then the fill
+   (a cheap stand-in for a blur; w is the softness in local units). */
+function softFill(c, col, w) {
+  c.save();
+  c.lineJoin = 'round';
+  c.strokeStyle = rgba(col, 0.22); c.lineWidth = w * 2; c.stroke();
+  c.strokeStyle = rgba(col, 0.4); c.lineWidth = w; c.stroke();
+  c.restore();
+  c.fillStyle = col; c.fill();
+}
+/* Draw something in a fox's head space (facing right, skull centre at 0,0,
+   y down): hats, crowns, things held in the mouth. */
+function headSpace(c, R, fn) {
+  const p = R.p, h = R.head;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  c.translate(h.x, h.y);
+  c.rotate(h.ang);
+  c.scale(h.s, h.s);
+  fn(c, h);
+  c.restore();
+}
+/* A point on a standing fox's body -> world: a = along the back (+ toward
+   the head), dn = across (+ toward the belly), from the middle of the body. */
+function bodyPt(R, a, dn) { return toWorld(R, R.B(R.mid, a, dn)); }
+
+/* --- 3f. Sound core ----------------------------------------------------
+   Gentle Web Audio sounds, OFF until the reader presses "Sound".
+   Piano-like notes are a few sine partials with a quick attack and a
+   long fade; rustles and splashes are seeded noise through filters.
+   Each story adds its own effects to sound.fx (section 6).
+   ----------------------------------------------------------------------- */
+const NOTE = { C4: 261.63, D4: 293.66, E4: 329.63, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25,
+  G5: 783.99, A5: 880, C6: 1046.5, D6: 1174.66, E6: 1318.5 };
+const sound = {
+  on: false, ac: null, out: null, room: null, noiseBuf: null, fx: {},
+  toggle() {
+    this.on = !this.on;
+    if (this.on && !this.ensure()) this.on = false;
+    return this.on;
+  },
+  ensure() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!this.ac) {
+      const ac = this.ac = new AC();
+      const comp = ac.createDynamicsCompressor();
+      this.out = ac.createGain();
+      this.out.gain.value = 0.55;
+      this.out.connect(comp);
+      comp.connect(ac.destination);
+      // a small "room": a soft filtered echo
+      const d = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter();
+      d.delayTime.value = 0.19; fb.gain.value = 0.28; lp.type = 'lowpass'; lp.frequency.value = 2200;
+      this.room = ac.createGain();
+      this.room.gain.value = 0.35;
+      this.room.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(this.out);
+      const len = Math.floor(ac.sampleRate * 1.5), buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0), rng = mulberry32(2024);
+      for (let i = 0; i < len; i++) data[i] = rng() * 2 - 1;
+      this.noiseBuf = buf;                   // (not this.noise: that is the method below)
+    }
+    if (this.ac.state === 'suspended') this.ac.resume();
+    return true;
+  },
+  note(freq, at = 0, vel = 0.3, dur = 1.6) {
+    const ac = this.ac, t0 = ac.currentTime + at;
+    const g = ac.createGain(), lp = ac.createBiquadFilter();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vel, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(freq * 6, t0);
+    lp.frequency.exponentialRampToValueAtTime(freq * 1.5, t0 + dur);
+    g.connect(lp); lp.connect(this.out); lp.connect(this.room);
+    [[1, 1], [2, 0.32], [3, 0.12], [4.01, 0.05]].forEach(([h, a]) => {
+      const o = ac.createOscillator(), og = ac.createGain();
+      o.type = 'sine'; o.frequency.value = freq * h; og.gain.value = a;
+      o.connect(og); og.connect(g);
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    });
+  },
+  rustle(at = 0, vel = 0.22, dur = 0.5, seed = 1) {
+    const ac = this.ac, t0 = ac.currentTime + at;
+    const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = this.noiseBuf;
+    bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.7;
+    hp.type = 'highpass'; hp.frequency.value = 700;
+    g.gain.setValueAtTime(0.0001, t0);
+    const rng = mulberry32(seed);
+    for (let i = 0; i < 7; i++) {                  // a crackly envelope of little bursts
+      const tt = t0 + (i / 7) * dur;
+      g.gain.linearRampToValueAtTime(vel * (0.3 + rng() * 0.7) * (1 - i / 8), tt + 0.02);
+      g.gain.linearRampToValueAtTime(vel * 0.12, tt + dur / 7);
+    }
+    g.gain.linearRampToValueAtTime(0.0001, t0 + dur + 0.05);
+    src.connect(bp); bp.connect(hp); hp.connect(g); g.connect(this.out);
+    src.start(t0, (seed * 0.137) % 0.8, dur + 0.1);
+  },
+  /* Filtered noise: a splash, a patter, a whoosh, a rumble. */
+  noise(at = 0, o = {}) {
+    const ac = this.ac, t0 = ac.currentTime + at, dur = o.dur || 0.4, vel = o.vel || 0.2;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = this.noiseBuf;
+    f.type = o.type || 'bandpass'; f.Q.value = o.q || 0.8;
+    f.frequency.setValueAtTime(o.f0 || 1200, t0);
+    if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vel, t0 + (o.attack || 0.01));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f); f.connect(g); g.connect(this.out);
+    if (o.room) g.connect(this.room);
+    src.start(t0, ((o.seed || 1) * 0.137) % 0.8, dur + 0.1);
+  },
+  /* A sliding tone: hoots, chirps, boings. */
+  glide(f0, f1, at = 0, vel = 0.2, dur = 0.3, type = 'sine') {
+    const ac = this.ac, t0 = ac.currentTime + at;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t0);
+    o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vel, t0 + Math.min(0.04, dur / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(this.out); g.connect(this.room);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  play(name, arg) {
+    if (!this.on || !this.ac) return;
+    const fx = this.fx[name];
+    if (!fx) return;
+    try { fx.call(this, arg || 0); } catch (e) { console.warn('sound ' + name + ': ' + e.message); }   // a sound can never stop the picture
+  }
+};
+Object.assign(sound.fx, {
+  choice() { this.note(NOTE.C5, 0, 0.28); this.note(NOTE.G5, 0.09, 0.2); },
+  chime() { [NOTE.G4, NOTE.C5, NOTE.E5].forEach((f, i) => this.note(f, i * 0.16, 0.22, 2)); },
+  ding() { this.note(NOTE.A5, 0, 0.18, 1.2); },
+  hop() { this.note(NOTE.G4, 0, 0.16, 0.5); this.note(NOTE.C5, 0.07, 0.14, 0.6); },
+  tap(i) { this.note([NOTE.C5, NOTE.D5, NOTE.E5, NOTE.G5, NOTE.A5, NOTE.C6][i % 6], 0, 0.2, 0.7); },
+  rustle() { this.rustle(0, 0.2, 0.45, 3); },
+  bigRustle() { this.rustle(0, 0.38, 0.9, 7); this.rustle(0.15, 0.22, 0.7, 9); }
+});
+
+/* =====================================================================
+   4. THE WORLD                       [STORY: Pip and the Maple Leaf]
+   ===================================================================== */
+/* Four "looks" of the same clearing. The low sun sits at the back-left. */
+const LOOKS = {
+  golden: { sky: ['#E3934F', '#F4B46B', '#FFD898', '#FFE8BE'], sun: [300, 335], sunCore: '#FFF6DC', glow: '#FFC877',
+            far: '#D8A06A', mid: '#B0643A', haze: '#FFD9A0', ground: ['#D9AC66', '#B48A48', '#86703A', '#54432A'],
+            light: 1, shadow: '#3A2414', stars: 0 },
+  sunset: { sky: ['#93413A', '#D2663F', '#F39A55', '#FFC386'], sun: [340, 470], sunCore: '#FFE4B4', glow: '#FF9A55',
+            far: '#C47A55', mid: '#974A31', haze: '#FFB27E', ground: ['#C4844E', '#93703C', '#615630', '#3E3020'],
+            light: 0.85, shadow: '#2E1A10', stars: 0 },
+  dusk:   { sky: ['#252443', '#4F3F62', '#A86A6C', '#E89C6E'], sun: [340, 650], sunCore: '#FFD2A0', glow: '#F09868',
+            far: '#6E5668', mid: '#4C3944', haze: '#C78A84', ground: ['#76604F', '#544B3B', '#3A3427', '#231D17'],
+            light: 0.3, shadow: '#120C10', stars: 1 },
+  dream:  { sky: ['#8A78C2', '#C597C8', '#F2B6C4', '#FFE1CB'], sun: [300, 360], sunCore: '#FFF8EE', glow: '#FFD0DF',
+            far: '#D6A6C4', mid: '#B386B3', haze: '#FFE0EE', ground: ['#D9B2C2', '#B79CB6', '#8F7CA2', '#5E5076'],
+            light: 0.8, shadow: '#3A2A50', stars: 0 }
+};
+const HORIZON = 600;      // where the far trees meet the ground
+const GROUND = 740;       // where the foxes stand
+const DEN = { x: 1405, y: 728, rx: 80, ry: 56 };     // burrow opening under the big tree
+
+/* The far wood: a dense row of hazy trees (painted at 40% size, so soft). */
+function paintFarRow(x, L) {
+  const rng = mulberry32(7);
+  for (let i = 0; i < 18; i++) {
+    const bx = -60 + (i + 0.2 + rng() * 0.6) * (W + 120) / 18;
+    paintTree(x, L, rng, bx, HORIZON - 4 + rng() * 10, lerp(240, 330, rng()), lerp(70, 100, rng()), L.far, 0.5, 1.2);
+  }
+}
+/* Nearer trees around the clearing (the middle stays open for the story). */
+const MID_TREES = [[-20, 1.1], [200, 0.85], [430, 0.75], [1130, 0.8], [1340, 0.95], [1575, 1.1]];
+function paintMidRow(x, L) {
+  const rng = mulberry32(21);
+  for (const [bx, s] of MID_TREES) paintTree(x, L, rng, bx, HORIZON + 24 + rng() * 8, 470 * s, 150 * s, L.mid, 0.16, 2.2);
+}
+
+/* The whole static background for a look, painted once and cached. */
+function backgroundFor(L, den) {
+  return cached('bg:' + L.sky[0] + ':' + den, W, H, x => {
+    // Sky
+    let g = x.createLinearGradient(0, 0, 0, HORIZON + 40);
+    g.addColorStop(0, L.sky[0]); g.addColorStop(0.4, L.sky[1]); g.addColorStop(0.75, L.sky[2]); g.addColorStop(1, L.sky[3]);
+    x.fillStyle = g; x.fillRect(0, 0, W, HORIZON + 60);
+    softEllipse(x, L.sun[0], L.sun[1], 820, 620, L.glow, 0.55);
+    softEllipse(x, L.sun[0], L.sun[1], 160, 160, L.sunCore, 0.95);
+    // Far trees, hazy and soft, washed by the sun behind them
+    x.drawImage(lowres(W, H, 0.4, y => paintFarRow(y, L)), 0, 0, W, H);
+    x.globalCompositeOperation = 'screen';
+    softEllipse(x, L.sun[0], L.sun[1], 420, 380, L.glow, 0.55 * L.light);
+    softEllipse(x, L.sun[0], L.sun[1], 120, 120, L.sunCore, 0.7 * L.light);
+    x.globalCompositeOperation = 'source-over';
+    g = x.createLinearGradient(0, 380, 0, HORIZON + 50);
+    g.addColorStop(0, rgba(L.haze, 0)); g.addColorStop(0.7, rgba(L.haze, 0.55)); g.addColorStop(1, rgba(L.haze, 0.25));
+    x.fillStyle = g; x.fillRect(0, 380, W, HORIZON - 330);
+    // Ground: warm ochre, hazy at the back, deeper at the front
+    g = x.createLinearGradient(0, HORIZON - 20, 0, H);
+    g.addColorStop(0, mixColor(L.ground[0], L.haze, 0.4)); g.addColorStop(0.3, L.ground[1]);
+    g.addColorStop(0.65, L.ground[2]); g.addColorStop(1, L.ground[3]);
+    x.fillStyle = g; x.fillRect(0, HORIZON - 20, W, H - HORIZON + 20);
+    const r2 = mulberry32(99);
+    for (let i = 0; i < 40; i++) {                       // patches of moss and of leaf litter
+      const y = lerp(HORIZON + 15, H, Math.pow(r2(), 0.8)), d = (y - HORIZON) / (H - HORIZON);
+      const col = r2() < 0.45 ? mixColor(PAL.moss, L.ground[2], 0.35) : mixColor(LEAF_COLORS[Math.floor(r2() * 7)], L.ground[1], 0.45);
+      softEllipse(x, r2() * W, y, (50 + r2() * 140) * (0.5 + d), (8 + r2() * 18) * (0.5 + d), mixColor(col, L.haze, 0.4 * (1 - d)), 0.45);
+    }
+    // Nearer trees
+    x.drawImage(lowres(W, H, 0.7, y => paintMidRow(y, L)), 0, 0, W, H);
+    // Their long soft shadows, falling toward the front-right
+    x.drawImage(lowres(W, H, 0.12, y => {
+      y.fillStyle = rgba(L.shadow, 0.18 * (0.4 + L.light * 0.6));
+      for (const [bx, s] of MID_TREES) {
+        y.beginPath();
+        y.moveTo(bx - 12 * s, HORIZON + 26); y.lineTo(bx + 14 * s, HORIZON + 26);
+        y.lineTo(bx + 600, H + 40); y.lineTo(bx + 500 - 40 * s, H + 40); y.closePath(); y.fill();
+      }
+    }), 0, 0, W, H);
+    // Pool of warm light on the clearing floor
+    x.globalCompositeOperation = 'screen';
+    softEllipse(x, 760, 760, 720, 180, L.glow, 0.34 * L.light);
+    x.globalCompositeOperation = 'source-over';
+    // Fallen leaves: soft dabs far away, crisp maple leaves near the front
+    for (let i = 0; i < 380; i++) {
+      const y = lerp(HORIZON + 8, H + 10, Math.pow(r2(), 0.7)), d = (y - HORIZON) / (H - HORIZON);
+      const col = mixColor(mixColor(LEAF_COLORS[Math.floor(r2() * 7)], L.haze, 0.5 * (1 - d)), L.ground[3], 0.1 + 0.3 * r2());
+      const lx = r2() * W, rot = r2() * TAU, flip = r2() < 0.3 ? Math.PI : 0;
+      if (d < 0.35) {
+        x.fillStyle = rgba(col, 0.7);
+        x.beginPath(); x.ellipse(lx, y, 3 + d * 14, 1.2 + d * 5, 0, 0, TAU); x.fill();
+      } else {
+        x.save(); x.translate(lx, y); x.scale(1, 0.42);
+        drawMapleLeaf(x, 0, 0, 10 + d * 24, rot, flip, col, 0.92);
+        x.restore();
+      }
+    }
+    // A few grass tufts, thin and soft
+    x.lineCap = 'round';
+    for (let i = 0; i < 70; i++) {
+      const y = lerp(HORIZON + 40, H + 10, Math.pow(r2(), 0.6)), d = (y - HORIZON) / (H - HORIZON);
+      const gx = r2() * W, hgt = 8 + d * 26;
+      x.strokeStyle = rgba(mixColor(r2() < 0.6 ? PAL.moss : '#D2AE5A', L.haze, 0.35 * (1 - d)), 0.55);
+      x.lineWidth = 0.8 + d * 1.2;
+      x.beginPath();
+      for (let b = 0; b < 7; b++) {
+        const lean = (r2() - 0.5) * hgt * 1.1, ox = (r2() - 0.5) * 8;
+        x.moveTo(gx + ox, y); x.quadraticCurveTo(gx + ox + lean * 0.2, y - hgt * 0.6, gx + ox + lean, y - hgt * (0.6 + r2() * 0.4));
+      }
+      x.stroke();
+    }
+    if (den) {
+      // Burrow opening: dark and deep (the tree in front of it is a separate layer)
+      const hg = x.createRadialGradient(DEN.x + 8, DEN.y + 6, 4, DEN.x, DEN.y, DEN.rx * 1.1);
+      hg.addColorStop(0, '#120A06'); hg.addColorStop(0.7, '#24150D'); hg.addColorStop(1, '#3A2516');
+      x.fillStyle = hg;
+      x.beginPath(); x.ellipse(DEN.x, DEN.y, DEN.rx, DEN.ry, 0, 0, TAU); x.fill();
+    }
+    bakeGrade(x, L);
+  });
+}
+/* The den tree: trunk, root flare and roots arching over the burrow, with the
+   opening cut out. Drawn AFTER a fox that is inside the den. */
+const DEN_TREE_X = 1140;     // the den tree lives in the strip x >= 1140
+function drawDenTree(c, L) { c.drawImage(denTreeFor(L), DEN_TREE_X, 0, W - DEN_TREE_X, H); }
+function denTreeFor(L) {
+  return cached('den:' + L.sky[0], W - DEN_TREE_X, H, x => {
+    x.translate(-DEN_TREE_X, 0);
+    const bark = mixColor(mixColor(PAL.bark, '#8A5A3A', 0.4), L.shadow, 0.25);
+    x.fillStyle = bark;
+    x.beginPath();
+    x.moveTo(1290, 0);
+    x.bezierCurveTo(1300, 300, 1320, 560, 1240, 760);
+    x.quadraticCurveTo(1300, 772, 1340, 770);
+    x.lineTo(1480, 772);
+    x.quadraticCurveTo(1560, 780, 1620, 790);
+    x.lineTo(1620, 0);
+    x.closePath();
+    x.fill();
+    // roots spreading over the ground
+    x.strokeStyle = bark; x.lineCap = 'round';
+    for (const [x0, y0, x1, y1, w] of [[1300, 740, 1190, 790, 22], [1350, 755, 1270, 800, 16], [1500, 760, 1560, 815, 24], [1450, 768, 1480, 812, 14]]) {
+      x.lineWidth = w;
+      x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo((x0 + x1) / 2, y0 + 6, x1, y1); x.stroke();
+    }
+    // bark texture
+    const rng = mulberry32(5);
+    x.strokeStyle = rgba('#1E140D', 0.35); x.lineWidth = 3;
+    for (let i = 0; i < 26; i++) {
+      const bx = 1330 + rng() * 260, by = rng() * 680;
+      x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(bx + (rng() - 0.5) * 16, by + 40, bx + (rng() - 0.5) * 10, by + 80 + rng() * 60); x.stroke();
+    }
+    // warm rim light on the sun side
+    x.globalCompositeOperation = 'source-atop';
+    const g = x.createLinearGradient(1250, 0, 1360, 0);
+    g.addColorStop(0, rgba(L.glow, 0.7 * L.light)); g.addColorStop(1, rgba(L.glow, 0));
+    x.fillStyle = g; x.fillRect(1180, 0, 200, H);
+    const g2 = x.createLinearGradient(0, 700, 0, 820);
+    g2.addColorStop(0, rgba(L.shadow, 0)); g2.addColorStop(1, rgba(L.shadow, 0.45));
+    x.fillStyle = g2; x.fillRect(1150, 700, 470, 140);
+    // cut the burrow opening
+    x.globalCompositeOperation = 'destination-out';
+    x.fillStyle = '#000';
+    x.beginPath(); x.ellipse(DEN.x, DEN.y, DEN.rx, DEN.ry, 0, 0, TAU); x.fill();
+    x.globalCompositeOperation = 'source-over';
+    // a lit rim of bark round the opening, and a soft lip of earth below it
+    x.strokeStyle = rgba(mixColor(L.glow, '#C07850', 0.5), 0.55 * (0.3 + L.light));
+    x.lineWidth = 5;
+    x.beginPath(); x.ellipse(DEN.x, DEN.y, DEN.rx + 3, DEN.ry + 3, 0, Math.PI * 0.95, Math.PI * 1.75); x.stroke();
+    softEllipse(x, DEN.x, DEN.y + DEN.ry - 2, DEN.rx * 1.25, 14, '#6A4428', 0.75);
+    bakeGrade(x, L, 1, true);
+  });
+}
+
+/* Leaf pile: a mound of seeded leaves, painted once. Anchor = bottom centre. */
+const PILE = { x: 1255, y: GROUND + 6, w: 420, h: 138 };
+function pileImage(L) {
+  return cached('pile:' + L.sky[0], PILE.w + 60, PILE.h + 60, x => {
+    const cx = (PILE.w + 60) / 2, by = PILE.h + 40;
+    const rng = mulberry32(314);
+    const mound = u => PILE.h * Math.pow(Math.max(0, 1 - u * u), 0.75);
+    x.fillStyle = mixColor('#9A4A24', L.shadow, 0.25);
+    x.beginPath();
+    x.moveTo(cx - PILE.w / 2, by);
+    for (let u = -1; u <= 1.001; u += 0.05) x.lineTo(cx + u * PILE.w / 2, by - mound(u) * 0.9);
+    x.closePath(); x.fill();
+    const leaves = [];
+    for (let i = 0; i < 420; i++) {
+      const u = (rng() * 2 - 1) * 0.98, depth = 1 - Math.pow(rng(), 2) * 0.7;      // most leaves near the surface
+      leaves.push({ u, y: by - mound(u) * depth, depth, c: LEAF_COLORS[Math.floor(rng() * LEAF_COLORS.length)], s: 20 + rng() * 20, r: rng() * TAU, f: rng() < 0.25 ? Math.PI : 0 });
+    }
+    leaves.sort((a, b) => a.depth - b.depth);
+    for (const l of leaves) {
+      const lit = clamp(0.3 + 0.55 * l.depth - 0.35 * l.u);
+      x.save(); x.translate(cx + l.u * PILE.w / 2, l.y); x.scale(1, 0.72);
+      drawMapleLeaf(x, 0, 0, l.s, l.r, l.f, mixColor(mixColor(l.c, L.shadow, 0.4 * (1 - lit)), L.glow, 0.28 * lit));
+      x.restore();
+    }
+    x.globalCompositeOperation = 'source-atop';
+    const g = x.createLinearGradient(cx - PILE.w / 2, by - PILE.h, cx + PILE.w / 3, by);
+    g.addColorStop(0, rgba(L.glow, 0.3 * L.light)); g.addColorStop(1, rgba(L.shadow, 0.3));
+    x.fillStyle = g; x.fillRect(0, 0, PILE.w + 60, PILE.h + 60);
+    x.globalCompositeOperation = 'source-over';
+    x.save(); x.translate(cx - PILE.x, by - PILE.y); bakeGrade(x, L, 1, true); x.restore();
+  });
+}
+/* Draw the pile, optionally squashed (sx, sy around its base). */
+function drawPile(c, L, sx = 1, sy = 1) {
+  const img = pileImage(L), iw = PILE.w + 60, ih = PILE.h + 60;
+  softEllipse(c, PILE.x + 60, PILE.y + 4, PILE.w * 0.75, 26, L.shadow, 0.35);
+  c.save();
+  c.translate(PILE.x, PILE.y);
+  c.scale(sx, sy);
+  c.drawImage(img, -iw / 2, -(PILE.h + 40), iw, ih);
+  c.restore();
+}
+/* Height of the pile surface above the ground at horizontal offset dx from its centre. */
+function pileTop(dx, sy = 1) {
+  const u = dx / (PILE.w / 2);
+  return PILE.y - PILE.h * 0.92 * Math.pow(Math.max(0, 1 - u * u), 0.75) * sy;
+}
+
+const LEAF_ON_PILE = [PILE.x - 6, pileTop(-6) - 4];   /* where the red leaf rests on the pile */
+
+/* Standard layers around the actors. o.shift moves the world down (the
+   "camera" rising), o.den adds the burrow, o.stars fades stars in. */
+function paintWorld(c, t, L, o = {}) {
+  const shift = o.shift || 0;
+  const bg = backgroundFor(L, !!o.den);
+  // above the sunk world, stretch the painting's own top row so there is no seam
+  if (shift > 0) c.drawImage(bg, 0, 0, bg.width, 2, 0, 0, W, shift + 2);
+  c.drawImage(bg, 0, shift, W, H);
+  if (L.stars) drawStars(c, t, o.stars === undefined ? 1 : o.stars);
+  if (shift < 1) drawLightShafts(c, t, L);
+  if (o.ambient !== false) drawAmbientLeaves(c, t, L, o.ambient || 3);
+}
+function paintAtmosphere(c, t, L, o = {}) {
+  drawMotes(c, t, L, o.motes || 60);
+  if (o.foreground !== false) drawForeground(c, t, L);
+  drawOverlay(c, L);
+}
+
+/* --- 4b. Dream extras: sparkles, soft bokeh, clouds -------------------- */
+function drawSparkles(c, t, alpha = 1, n = 42) {
+  c.save();
+  c.globalCompositeOperation = 'screen';
+  for (let i = 0; i < (REDUCED ? 18 : n); i++) {
+    const x = hash(i, 81) * W, y = 40 + hash(i, 82) * 720 + Math.sin(t * 0.4 + i) * 10 * MOTION;
+    const tw = Math.max(0, Math.sin(t * (0.8 + hash(i, 83) * 1.6) + i * 2.1));
+    const r = (4 + hash(i, 84) * 9) * (0.6 + 0.4 * tw);
+    c.globalAlpha = alpha * tw * 0.85;
+    softEllipse(c, x, y, r * 2.2, r * 2.2, '#FFE6F0', 0.5);
+    c.fillStyle = '#FFF8EE';
+    c.beginPath(); c.ellipse(x, y, r, r * 0.16, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(x, y, r * 0.16, r, 0, 0, TAU); c.fill();
+  }
+  c.restore();
+}
+function drawBokeh(c, t, alpha = 1) {
+  const cols = ['#FFD7E6', '#E6D4FF', '#FFE9C9', '#D8F0FF'];
+  for (let i = 0; i < 14; i++) {
+    const r = 24 + hash(i, 91) * 50;
+    const x = hash(i, 92) * W + Math.sin(t * 0.2 + i) * 30 * MOTION;
+    const y = mod(hash(i, 93) * (H + 200) - t * (6 + hash(i, 94) * 10) * MOTION, H + 200) - 100;
+    softEllipse(c, x, y, r, r, cols[i % 4], 0.28 * alpha);
+  }
+}
+function cloudSprite(i) {
+  return cached('cloud' + i, 460, 190, x => {
+    const rng = mulberry32(400 + i);
+    for (let b = 0; b < 11; b++) {
+      const bx = 70 + rng() * 320, by = 95 + (rng() - 0.3) * 50, r = 40 + rng() * 45;
+      softEllipse(x, bx, by, r * 1.3, r, b % 3 ? '#FFF1F4' : '#F6D3E4', 0.75);
+    }
+  });
+}
+function drawClouds(c, t, alpha, yBase) {
+  if (alpha <= 0) return;
+  c.save();
+  c.globalAlpha = alpha;
+  for (let i = 0; i < 6; i++) {
+    const x = mod(hash(i, 95) * (W + 500) - t * (10 + hash(i, 96) * 12) * MOTION, W + 500) - 470;
+    c.drawImage(cloudSprite(i % 3), x, yBase + hash(i, 97) * 160, 460, 190);
+  }
+  c.restore();
+}
+
+/* =====================================================================
+   5. SCENES                          [STORY: Pip and the Maple Leaf]
+   ---------------------------------------------------------------------
+   Each scene is { draw(ctx, t, state, io), cues, targets? }. draw is a
+   pure function of t (story seconds since the page opened): no timers,
+   no Math.random, so a replay looks identical. Choreography uses
+   keyframes on t; idle life (breathing, blinking, tail sway, dust)
+   keeps running after the page's duration so the held pose stays alive.
+   io carries the raw clock and the tap-moment records (see section 2).
+   cues: [{ at: seconds, sound: name, when?: state => bool }]
+   ===================================================================== */
+const PIP = 2.6;                                   // Pip's drawing scale
+
+/* A leaf lying on something, seen from the side (flattened). */
+function drawRestingLeaf(c, x, y, size, rot, alpha = 1, col = PAL.maple) {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, 0.6);
+  drawMapleLeaf(c, 0, 0, size, rot, 0.25, col, alpha);
+  c.restore();
+}
+/* A gust of small leaves blowing left to right between t0 and t1. */
+function drawGust(c, t, L, t0, t1, n = 7) {
+  if (t < t0 || t > t1 + 0.5) return;
+  for (let i = 0; i < (REDUCED ? 3 : n); i++) {
+    const k = seg(t, t0 + hash(i, 71) * 0.4, t1);
+    if (k <= 0 || k >= 1) continue;
+    const x = lerp(150 + hash(i, 72) * 300, 1700, ease.inOut(k));
+    const y = 560 + hash(i, 73) * 220 - Math.sin(k * Math.PI) * (60 + hash(i, 74) * 80) + Math.sin(k * 9 + i) * 14 * MOTION;
+    drawMapleLeaf(c, x, y, 18 + hash(i, 75) * 10, k * 9 + i, k * 14, mixColor(LEAF_COLORS[i % 7], L.haze, 0.15));
+  }
+}
+
+const scenes = {
+
+  /* ---------------------------------------------------------------
+     asleep  (start page, 6 s)
+     Pip naps curled up on the moss in the golden clearing. A red maple
+     leaf swings and flips down out of the trees and lands on Pip's nose
+     at 4.2 s. The nose scrunches, an ear twitches, and at 5 s one
+     sleepy eye peeks open. Held pose: Pip breathing, leaf on the nose.
+     --------------------------------------------------------------- */
+  asleep: {
+    cues: [{ at: 4.2, sound: 'rustle' }, { at: 5.0, sound: 'ding' }],
+    draw(c, t) {
+      const L = LOOKS.golden, land = 4.2, dt = t - land;
+      paintWorld(c, t, L);
+      const twitch = dt > 0.2 && dt < 0.6 ? Math.sin(((dt - 0.2) / 0.4) * Math.PI) : 0;
+      const R = foxCurledRig({
+        x: 680, scale: 2.9,
+        breath: Math.sin(t * TAU * 0.27),
+        headLift: dt > 0 ? -2.5 * spring(dt, 2.2, 4) : 0,
+        headAng: 0.22 + (dt > 0 ? 0.06 * spring(dt, 2.2, 4) : 0),
+        earFlick: Math.max(earFlickAt(t, 3) * 0.6 * MOTION, twitch),
+        eyes: t > 5.0 ? 'peek' : 'sleep', look: 0.8,
+        tailSway: Math.sin(t * 0.8) * 0.4 * MOTION
+      });
+      renderFox(c, R, L);
+      const nose = anchor(R, 'nose');
+      const swap = smooth(t, land - 0.06, land + 0.1);
+      if (swap < 1) {
+        const f = leafFall(t, { x0: 1080, y0: -70, x1: nose[0], y1: nose[1], t0: 0.3, t1: land, swings: 3.2, amp: 95, flips: 2, r0: 0.5, r1: -0.3 });
+        drawMapleLeaf(c, f.x, f.y, 64, f.rot, f.flip, PAL.maple, 1 - swap);
+      }
+      drawAttachedLeaf(c, R, 'nose', { alpha: swap, wobble: dt > 0 ? spring(dt, 2.2, 3.2) * 0.4 : 0 });
+      paintAtmosphere(c, t, L);
+    }
+  },
+
+  /* ---------------------------------------------------------------
+     chase  (7 s)
+     Pip is up, the leaf still on the nose. At 0.9 s a breeze lifts the
+     leaf and blows it up and away; Pip watches it, drops into a play bow
+     (anticipation), then bounds across the clearing. The leaf flutters
+     down onto the top of a big leaf pile at 5 s; Pip skids to a stop with
+     a little squash. Held pose: Pip gazing up at the leaf, tail wagging.
+     --------------------------------------------------------------- */
+  chase: {
+    cues: [{ at: 0.9, sound: 'rustle' }, { at: 1.9, sound: 'hop' }, { at: 5.0, sound: 'rustle' }],
+    draw(c, t) {
+      const L = LOOKS.golden;
+      paintWorld(c, t, L);
+      drawPile(c, L);
+      // the leaf: on Pip's nose, lifted by the breeze, then drifting onto the pile
+      const R = foxRig(chasePose(t));
+      if (t >= 0.9) {
+        const n0 = anchor(foxRig(chasePose(0.9)), 'nose');
+        if (t < 2.2) {
+          const e = ease.out(seg(t, 0.9, 2.2));
+          drawMapleLeaf(c, lerp(n0[0], 780, e), lerp(n0[1], 330, e) - Math.sin(Math.PI * e) * 70, 64, -0.3 + e * 7, e * 9, PAL.maple);
+        } else if (t < 5.0) {
+          const f = leafFall(t, { x0: 780, y0: 330, x1: LEAF_ON_PILE[0], y1: LEAF_ON_PILE[1], t0: 2.2, t1: 5.0, swings: 3, amp: 90, flips: 2, r0: 0.3, r1: 0.3 });
+          drawMapleLeaf(c, f.x, f.y, 64, f.rot, f.flip, PAL.maple);
+        } else {
+          drawRestingLeaf(c, LEAF_ON_PILE[0], LEAF_ON_PILE[1], 64, 0.3 + spring(t - 5, 2, 4) * 0.2);
+        }
+      }
+      drawGust(c, t, L, 0.8, 2.6);
+      renderFox(c, R, L);
+      if (t < 0.9) drawAttachedLeaf(c, R, 'nose', { wobble: Math.sin(t * 7) * 0.08 });
+      if (t > 4.7 && t < 5.6) {                                   // a puff of dust from the skid
+        const k = seg(t, 4.7, 5.6);
+        softEllipse(c, R.p.x + 70, GROUND - 6 - k * 20, 60 + k * 60, 18 + k * 14, '#E8C890', 0.45 * (1 - k));
+      }
+      paintAtmosphere(c, t, L);
+    }
+  },
+
+  /* ---------------------------------------------------------------
+     pounce  (6 s)
+     Pip crouches low and wiggles (anticipation), springs up in a
+     stretched arc and dives into the pile at 2.45 s. Leaves burst into
+     the air and flutter down; only Pip's wagging tail pokes out. At
+     3.6 s Pip pops up out of the top (stretch, then squash), and the
+     red leaf, thrown up by the burst, drifts down onto Pip's head at
+     4.6 s like a hat. Held pose: Pip in the pile wearing the leaf hat.
+     --------------------------------------------------------------- */
+  pounce: {
+    cues: [{ at: 0.6, sound: 'rustle' }, { at: 1.6, sound: 'hop' }, { at: 2.45, sound: 'bigRustle' }, { at: 3.6, sound: 'rustle' }, { at: 4.6, sound: 'ding' }],
+    draw(c, t) {
+      const L = LOOKS.golden, tb = 2.45, hatAt = 4.6;
+      paintWorld(c, t, L);
+      const inPile = t >= 2.25;
+      const R = foxRig(pouncePose(t));
+      const sy = t < tb ? 1 : 0.86 - 0.12 * spring(t - tb, 2, 4);
+      const sx = t < tb ? 1 : 1.04 + 0.05 * spring(t - tb, 2, 4);
+      if (!inPile) {
+        drawPile(c, L);
+        drawRestingLeaf(c, LEAF_ON_PILE[0], LEAF_ON_PILE[1], 64, 0.3);
+        renderFox(c, R, L);
+      } else {
+        // inside the pile: hide whatever of Pip would poke out below its base
+        renderFox(c, R, L, { shadow: t > 3.6, ground: t > 3.6 ? 700 : GROUND, clip: x => x.rect(0, 0, W, PILE.y - 4) });
+        drawPile(c, L, sx, sy);
+      }
+      // the red leaf: thrown up by the burst, then drifting onto Pip's head
+      if (t >= tb) {
+        const hat = anchor(foxRig(pouncePose(hatAt)), 'headTop');
+        const swap = smooth(t, hatAt - 0.06, hatAt + 0.1);
+        if (t < 3.2) {
+          const e = ease.out(seg(t, tb, 3.2));
+          drawMapleLeaf(c, lerp(LEAF_ON_PILE[0], 1340, e), lerp(LEAF_ON_PILE[1], 360, e), 64, 0.3 + e * 5, e * 6, PAL.maple);
+        } else if (swap < 1) {
+          const f = leafFall(t, { x0: 1340, y0: 360, x1: hat[0], y1: hat[1], t0: 3.2, t1: hatAt, swings: 2, amp: 70, flips: 1, r0: 0.2, r1: 0 });
+          drawMapleLeaf(c, f.x, f.y, 64, f.rot, f.flip, PAL.maple, 1 - swap);
+        }
+        if (swap > 0) drawAttachedLeaf(c, R, 'headTop', { alpha: swap, wobble: spring(t - hatAt, 2.4, 3.5) * 0.3 });
+        for (let i = 0; i < 40; i++) {
+          const b = burstLeaf(i, t - tb, 1150 + hash(i, 1) * 220, 650 + hash(i, 2) * 50, GROUND + 25);
+          drawMapleLeaf(c, b.x, b.y, b.size, b.rot, b.landed ? (hash(i, 3) < 0.3 ? Math.PI : 0) : b.flip, b.color);
+        }
+      } else {
+        drawRestingLeaf(c, LEAF_ON_PILE[0], LEAF_ON_PILE[1], 64, 0.3, inPile ? 1 : 0);
+      }
+      paintAtmosphere(c, t, L);
+    }
+  },
+
+  /* ---------------------------------------------------------------
+     sneak  (6 s)
+     Pip creeps low toward the pile, paw by paw, ears forward and tail
+     held low. At 2.3 s Pip freezes with one front paw raised while the
+     leaf trembles in the breeze, then creeps on, stretches up the
+     slope of the pile and gently takes the red leaf by its stem (5 s).
+     Held pose: Pip standing tall and proud, the leaf in its mouth.
+     --------------------------------------------------------------- */
+  sneak: {
+    cues: [{ at: 2.6, sound: 'rustle' }, { at: 5.0, sound: 'ding' }],
+    draw(c, t) {
+      const L = LOOKS.golden;
+      paintWorld(c, t, L);
+      drawPile(c, L);
+      const R = foxRig(sneakPose(t));
+      const take = smooth(t, 5.0, 5.22);
+      if (take < 1) {
+        const tremble = smooth(t, 2.5, 2.7) * (1 - smooth(t, 3.0, 3.3)) * Math.sin(t * 38) * 0.18 * MOTION;
+        const m = anchor(R, 'mouth');
+        drawRestingLeaf(c, lerp(LEAF_ON_PILE[0], m[0], take), lerp(LEAF_ON_PILE[1], m[1], take), 64, 0.3 + tremble, 1 - take);
+      }
+      renderFox(c, R, L);
+      drawAttachedLeaf(c, R, 'mouth', { alpha: take, wobble: Math.sin(t * 3) * 0.05 * MOTION });
+      paintAtmosphere(c, t, L);
+    }
+  },
+
+  /* ---------------------------------------------------------------
+     dream  (7 s)
+     A pink, sparkly dream. Pip sleeps on; the little leaf lifts off
+     Pip's nose, spins and grows into a leaf as big as a boat, sliding
+     underneath Pip (0.6-2 s). From 2.6 s the leaf boat rises, the
+     clearing sinks below and clouds drift past: Pip floats over the
+     treetops. Held pose: the leaf boat rocking gently in the sky.
+     --------------------------------------------------------------- */
+  dream: {
+    cues: [{ at: 0.6, sound: 'dream' }, { at: 2.6, sound: 'rustle' }],
+    draw(c, t) {
+      const L = LOOKS.dream;
+      const rise = ease.inOut(seg(t, 2.6, 5.8));
+      paintWorld(c, t, L, { shift: 330 * rise, ambient: 2 });
+      drawBokeh(c, t, 0.6 + 0.4 * rise);
+      drawClouds(c, t, rise * 0.85, 600 - 60 * rise);
+      const px = 700 + 60 * rise, bob = Math.sin(t * 1.1) * 7 * MOTION * rise;
+      const py = GROUND - 200 * rise + bob;
+      const rock = 0.035 * Math.sin(t * 1.3) * MOTION * smooth(t, 2, 3);
+      const R = foxCurledRig({
+        x: px, y: py, scale: 2.7, breath: Math.sin(t * TAU * 0.25),
+        earFlick: earFlickAt(t, 6) * 0.5 * MOTION, tailSway: Math.sin(t * 0.7) * 0.4 * MOTION
+      });
+      // the leaf: spins off Pip's nose and grows into a flat leaf boat
+      // lying under Pip, seen in perspective (squashed in y), tip away
+      const g = ease.inOut(seg(t, 0.6, 2.0));
+      if (g > 0) {
+        const n = anchor(foxCurledRig({ x: 700, y: GROUND, scale: 2.7 }), 'nose');
+        const lx = lerp(n[0], px + 6, g), ly = lerp(n[1] - 30 * Math.sin(Math.PI * g), py + 34, g);
+        const size = lerp(46, 600, g), rot = lerp(-0.3, TAU + 0.05, g), sq = lerp(1, 0.42, g);
+        softEllipse(c, lx, ly + 6, 360 * g, 90 * g, '#FFD6EA', 0.55 * g);          // magic glow
+        c.save();
+        c.translate(lx, ly);
+        c.rotate(rock);
+        c.scale(1, sq);
+        drawMapleLeaf(c, 0, 14 * g, size, rot, 0, mixColor(PAL.maple, PAL.bark, 0.45));   // edge thickness
+        drawMapleLeaf(c, 0, 0, size, rot, 0, PAL.maple);
+        c.restore();
+        softEllipse(c, px + 6, py + 6, 170 * g, 34 * g, '#5A1810', 0.35 * g);         // Pip's shadow on the leaf
+      }
+      c.save();
+      c.translate(px, py); c.rotate(rock); c.translate(-px, -py);
+      renderFox(c, R, L, { shadow: g < 0.5 });
+      if (g <= 0) drawAttachedLeaf(c, R, 'nose');
+      c.restore();
+      drawSparkles(c, t, 0.4 + 0.6 * rise);
+      paintAtmosphere(c, t, L, { motes: 30, foreground: rise < 0.05 });
+    }
+  },
+
+  /* ---------------------------------------------------------------
+     sunset  (6 s)
+     Later, the sun low and red, shadows long. Pip trots in with the
+     red leaf (on Pip's head after "pounce", in Pip's mouth after
+     "sneak") and stops. Mama Fox's head rises out of the den under the
+     big tree (2.6 s) and she calls; Pip's ears perk up and Pip looks
+     toward her, tail wagging. Held pose: Pip facing the den.
+     --------------------------------------------------------------- */
+  sunset: {
+    cues: [{ at: 3.0, sound: 'call' }],
+    draw(c, t, s) {
+      const L = LOOKS.sunset;
+      paintWorld(c, t, L, { den: true });
+      const peek = ease.out(seg(t, 2.6, 3.4));
+      if (peek > 0) {                                   // Mama, seen through the burrow opening
+        const mp = placeHead(Object.assign(idle(t, 9), {
+          x: 1500, facing: -1, scale: MAMA, age: 1, coat: FOX.mama, crouch: 0.4, headAng: -0.05, earPerk: 1
+        }), DEN.x + 26, lerp(DEN.y + 110, DEN.y + 20, peek));
+        renderFox(c, foxRig(mp), L, { shadow: false, rim: 0.3, clip: x => x.ellipse(DEN.x, DEN.y, DEN.rx, DEN.ry, 0, 0, TAU) });
+      }
+      drawDenTree(c, L);
+      const R = foxRig(sunsetPose(t));
+      renderFox(c, R, L);
+      drawAttachedLeaf(c, R, s.leafSpot === 'head' ? 'headTop' : 'mouth', { wobble: Math.sin(t * 6) * 0.06 * (1 - smooth(t, 2.2, 2.6)) });
+      paintAtmosphere(c, t, L);
+    }
+  },
+
+  /* ---------------------------------------------------------------
+     hat  (ending, 7 s)
+     If the leaf is in Pip's mouth, Pip tosses it up and it flutters
+     down onto Pip's head (1.9 s); if it is already a hat, Pip gives a
+     proud little head-shake. Then Pip struts to Mama, who sits by the
+     den; she bends down and nuzzles Pip's leaf hat. Held pose: Mama
+     and Pip together, eyes happily closed.
+     --------------------------------------------------------------- */
+  hat: {
+    cues: [{ at: 0.5, sound: 'rustle', when: s => s.leafSpot !== 'head' }, { at: 1.9, sound: 'ding' }, { at: 5.2, sound: 'hop' }],
+    draw(c, t, s) {
+      const L = LOOKS.sunset, fromMouth = s.leafSpot !== 'head';
+      paintWorld(c, t, L, { den: true });
+      drawDenTree(c, L);
+      const M = foxRig(mamaPose(t, 'hat', s));
+      const R = foxRig(hatPose(t, fromMouth));
+      renderFox(c, M, L);
+      renderFox(c, R, L);
+      if (fromMouth && t < 1.96) {                      // toss and flutter
+        if (t < 0.5) drawAttachedLeaf(c, R, 'mouth');
+        else {
+          const m0 = anchor(foxRig(hatPose(0.5, true)), 'mouth');
+          const hat = anchor(foxRig(hatPose(1.9, true)), 'headTop');
+          const apex = [m0[0] + 70, m0[1] - 240];
+          if (t < 1.05) {
+            const e = ease.out(seg(t, 0.5, 1.05));
+            drawMapleLeaf(c, lerp(m0[0], apex[0], e), lerp(m0[1], apex[1], e), 64, 2.35 + e * 4, e * 5, PAL.maple);
+          } else {
+            const f = leafFall(t, { x0: apex[0], y0: apex[1], x1: hat[0], y1: hat[1], t0: 1.05, t1: 1.9, swings: 1.5, amp: 55, flips: 1, r0: 0.2, r1: 0 });
+            drawMapleLeaf(c, f.x, f.y, 64, f.rot, f.flip, PAL.maple, 1 - smooth(t, 1.84, 1.96));
+          }
+        }
+      }
+      const on = fromMouth ? smooth(t, 1.84, 1.96) : 1;
+      const strut = smooth(t, 1.95, 2.25) * (1 - smooth(t, 4.4, 4.75));
+      const wob = (fromMouth ? spring(t - 1.9, 2.4, 3.5) * 0.3 : spring(t - 0.4, 2.2, 2.5) * 0.25 * smooth(t, 0.3, 0.45))
+        + 0.12 * Math.sin(TAU * 2 * (R.p.gait ? R.p.gait.phase : 0)) * strut;
+      if (on > 0) drawAttachedLeaf(c, R, 'headTop', { alpha: on, wobble: wob });
+      paintAtmosphere(c, t, L);
+    }
+  },
+
+  /* ---------------------------------------------------------------
+     gift  (ending, 7 s)
+     Pip trots up to Mama, who sits by the den, and offers the red leaf
+     (holding it up in its mouth, or bowing so Mama can lift it from
+     Pip's head). Mama takes it (3.8 s), tucks it behind her ear (4.9 s)
+     and bends to nuzzle Pip, who leans in. Held pose: a snuggle.
+     --------------------------------------------------------------- */
+  gift: {
+    cues: [{ at: 3.8, sound: 'ding' }, { at: 4.9, sound: 'hop' }],
+    draw(c, t, s) {
+      const L = LOOKS.sunset, onHead = s.leafSpot === 'head', spot = onHead ? 'headTop' : 'mouth';
+      paintWorld(c, t, L, { den: true });
+      drawDenTree(c, L);
+      const M = foxRig(mamaPose(t, 'gift', s));
+      const R = foxRig(giftPose(t, onHead));
+      renderFox(c, M, L);
+      renderFox(c, R, L);
+      if (t < 3.8) drawAttachedLeaf(c, R, spot);
+      else if (t < 4.1) {                               // from Pip to Mama's mouth
+        const a = anchor(R, spot), m = anchor(M, 'mouth'), k = ease.inOut(seg(t, 3.8, 4.1));
+        drawMapleLeaf(c, lerp(a[0], m[0], k), lerp(a[1], m[1], k) + 18, 56, lerp(Math.PI, -2.4, k), 0.3, PAL.maple);
+      } else if (t < 4.3) drawAttachedLeaf(c, M, 'mouth');
+      else if (t < 4.9) {                               // lifted up behind her ear
+        const m = anchor(M, 'mouth'), e = anchor(M, 'ear'), k = ease.inOut(seg(t, 4.3, 4.9));
+        drawMapleLeaf(c, lerp(m[0], e[0], k), lerp(m[1], e[1], k) - Math.sin(Math.PI * k) * 40, lerp(60, 68, k), lerp(-2.4, 0.95, k), 0.3, PAL.maple);
+      } else drawAttachedLeaf(c, M, 'ear', { wobble: spring(t - 4.9, 2.2, 3.5) * 0.25 });
+      paintAtmosphere(c, t, L);
+    }
+  },
+
+  /* ---------------------------------------------------------------
+     dreamEnd  (ending, 7 s)
+     Dusk, back in the real clearing; the first stars come out. Pip is
+     still curled up with the small leaf on its nose; one eye opens for
+     a moment (1-2.4 s) and closes again. Mama trots over from the den,
+     lies down close behind Pip and rests her head beside Pip's.
+     Held pose: the two foxes asleep together under the stars.
+     --------------------------------------------------------------- */
+  dreamEnd: {
+    cues: [{ at: 1.0, sound: 'ding' }, { at: 4.4, sound: 'dream' }],
+    draw(c, t) {
+      const L = LOOKS.dusk;
+      paintWorld(c, t, L, { den: true, stars: smooth(t, 0, 6) });
+      drawDenTree(c, L);
+      renderFox(c, foxRig(mamaPose(t, 'dusk')), L);
+      const P = foxCurledRig({
+        x: 600, y: GROUND + 16, scale: 2.8, breath: Math.sin(t * TAU * 0.25),
+        eyes: t > 1.0 && t < 2.4 ? 'peek' : 'sleep', look: 0.8,
+        earFlick: earFlickAt(t, 12) * 0.5 * MOTION, tailSway: Math.sin(t * 0.7) * 0.3 * MOTION
+      });
+      renderFox(c, P, L);
+      drawAttachedLeaf(c, P, 'nose', { wobble: Math.sin(t * TAU * 0.25) * 0.04 });
+      paintAtmosphere(c, t, L, { motes: 30 });
+    }
+  }
+};
+
+/* Pip's choreography for "chase": watch, play bow, run, skid, gaze. */
+function chasePose(t) {
+  const x = track(t, [[1.9, 360], [4.75, 930]], ease.inOut);
+  const run = smooth(t, 1.85, 2.15) * (1 - smooth(t, 4.4, 4.8));
+  const bow = smooth(t, 1.25, 1.55) * (1 - smooth(t, 1.8, 2.0));
+  const st = t - 4.75;
+  const id = idle(t, 2);
+  return Object.assign(id, {
+    x, scale: PIP,
+    gait: { kind: 'run', phase: gaitPhase(x - 360, 'run', PIP), amt: run },
+    bow, crouch: bow * 0.15 + (st > 0 ? 0.3 * Math.max(0, spring(st, 1.6, 4)) : 0),
+    squash: st > 0 ? 0.09 * spring(st, 2.4, 5) : 0,
+    headAng: track(t, [[0, -0.1], [0.9, -0.1], [1.3, -0.5], [1.6, -0.12], [4.6, -0.08], [5.2, -0.42], [7, -0.36]]),
+    earPerk: smooth(t, 0.9, 1.2),
+    eyes: 'open', look: 0.6,
+    tailLift: 0.25 + bow * 0.9 + run * 0.25,
+    tailSway: id.tailSway + (bow + (t > 5 ? 1 - smooth(t, 5.4, 6.6) * 0.7 : 0)) * Math.sin(t * TAU * 2.2) * 0.7 * MOTION
+  });
+}
+/* Pip's choreography for "pounce": crouch and wiggle, leap, dive, pop up. */
+function pouncePose(t) {
+  const id = idle(t, 4);
+  if (t < 1.6) {                                                    // crouch, wiggle, gather
+    const c = smooth(t, 0.35, 0.8), w = smooth(t, 0.6, 0.9) * (1 - smooth(t, 1.35, 1.55));
+    return Object.assign(id, {
+      x: 790, scale: PIP, crouch: c * 0.6 + smooth(t, 1.4, 1.6) * 0.2, bow: c * 0.35,
+      pitch: -0.05 * c + 0.06 * Math.sin(t * TAU * 4) * w * MOTION, paws: { hn: [0, 0], hf: [0, 0] },
+      headAng: -0.2 + c * 0.1, earPerk: 1, look: 0.8,
+      tailLift: 0.1, tailSway: Math.sin(t * TAU * 5) * 0.7 * w * MOTION
+    });
+  }
+  if (t < 2.45) {                                                   // the leap
+    const k = seg(t, 1.6, 2.45);
+    return Object.assign(id, {
+      x: lerp(790, 1160, ease.sine(k)), scale: PIP,
+      lift: 4 * 92 * k * (1 - k) + k * k * 10, stretch: Math.sin(Math.PI * Math.min(1, k * 1.2)),
+      pitch: lerp(0.35, -0.75, ease.inOut(k)), headAng: lerp(-0.25, 0.35, k),
+      earBack: 0.6 * Math.sin(Math.PI * k), tailLift: 0.4, tailCurl: -0.4, eyes: 'open', look: 0.5, blink: 0
+    });
+  }
+  if (t < 3.6) {                                                    // inside the pile, tail wagging
+    return Object.assign(id, {
+      x: 1170, scale: PIP, crouch: 1, bow: 1.2, pitch: -0.25,
+      tailLift: 1.55, tailCurl: -0.2, tailSway: Math.sin(t * TAU * 2.6) * 0.9 * MOTION
+    });
+  }
+  const k = seg(t, 3.6, 4.05), st = t - 4.05, hat = t - 4.6;        // pop up, then held
+  return Object.assign(id, {
+    x: 1245, y: 692, facing: -1, scale: PIP,
+    lift: lerp(-55, 0, ease.outBack(k)), squash: st > 0 ? 0.08 * spring(st, 2.6, 5) + (hat > 0 ? 0.05 * spring(hat, 2.6, 5) : 0) : -0.08 * Math.sin(Math.PI * k),
+    headAng: -0.05 + 0.05 * Math.sin(t * 1.3) * MOTION, earPerk: 1, eyes: t > 4.75 ? 'happy' : 'open',
+    tailLift: 0.8, tailSway: Math.sin(t * TAU * 1.6) * 0.6 * MOTION
+  });
+}
+
+/* Pip's choreography for "sneak": creep, freeze with a paw up, creep, stretch, stand proud. */
+function sneakPose(t) {
+  const id = idle(t, 5);
+  const x = track(t, [[0, 640], [2.3, 830], [3.3, 830], [4.4, 1040]], ease.sine);
+  const moving = smooth(t, 0, 0.2) * (1 - smooth(t, 2.15, 2.35)) + smooth(t, 3.3, 3.45) * (1 - smooth(t, 4.25, 4.45));
+  const paw = smooth(t, 2.3, 2.5) * (1 - smooth(t, 3.1, 3.3));
+  const proud = smooth(t, 5.2, 5.8);
+  return Object.assign(id, {
+    x, scale: PIP,
+    gait: { kind: 'creep', phase: gaitPhase(x - 640, 'creep', PIP), amt: moving },
+    paws: { fn: [6 * paw, -15 * paw] },
+    crouch: 0.55 * (1 - proud) - 0.1 * smooth(t, 4.4, 4.95) * (1 - proud),
+    neckStretch: smooth(t, 4.4, 4.95) * (1 - smooth(t, 5.15, 5.7)),
+    headY: 6 * (1 - proud),
+    headAng: track(t, [[0, 0.18], [4.4, 0.18], [4.95, 0.5], [5.2, 0.45], [5.8, -0.22], [6, -0.2]]),
+    earPerk: 1 + 0.3 * paw, look: 0.8, eyes: t > 5.8 ? 'happy' : 'open',
+    blink: paw > 0 ? 0 : id.blink,
+    tailLift: lerp(-0.3, 0.7, proud), tailCurl: lerp(-0.5, 0, proud),
+    tailSway: proud > 0 ? Math.sin(t * TAU * 1.5) * 0.6 * proud * MOTION : id.tailSway * 0.3
+  });
+}
+/* Pip's choreography for "sunset": trot in, stop, hear Mama, look. */
+function sunsetPose(t) {
+  const id = idle(t, 7);
+  const x = track(t, [[0, 300], [2.4, 720]], k => 1 - (1 - k) * (1 - k));
+  const st = t - 2.4;
+  return Object.assign(id, {
+    x, scale: PIP,
+    gait: { kind: 'trot', phase: gaitPhase(x - 300, 'trot', PIP), amt: 1 - smooth(t, 2.0, 2.45) },
+    squash: st > 0 ? 0.06 * spring(st, 2.4, 5) : 0,
+    headAng: track(t, [[0, -0.05], [2.9, -0.05], [3.4, -0.28], [6, -0.24]]),
+    earPerk: smooth(t, 3.0, 3.3), look: 0.7,
+    tailLift: 0.35, tailSway: id.tailSway + smooth(t, 3.2, 3.6) * Math.sin(t * TAU * 2) * 0.6 * MOTION
+  });
+}
+/* Pip's choreography for "hat": toss (or head-shake), strut to Mama, look up. */
+function hatPose(t, fromMouth) {
+  const id = idle(t, 8);
+  const x = track(t, [[2.0, 520], [4.7, 900]], ease.inOut);
+  const strut = smooth(t, 1.95, 2.25) * (1 - smooth(t, 4.4, 4.75));
+  const early = fromMouth
+    ? track(t, [[0, -0.1], [0.35, 0.05], [0.5, -0.4], [1.05, -0.75], [1.8, -0.3], [2.1, -0.2]])
+    : track(t, [[0, -0.1], [0.4, -0.2], [1.3, -0.2], [2.1, -0.2]]) + 0.12 * Math.sin(t * TAU * 2.5) * smooth(t, 0.3, 0.5) * (1 - smooth(t, 1.1, 1.4));
+  const land = fromMouth ? t - 1.9 : -1;
+  return Object.assign(id, {
+    x, scale: PIP,
+    gait: { kind: 'trot', phase: gaitPhase(x - 520, 'trot', PIP), amt: strut },
+    crouch: fromMouth ? 0.2 * smooth(t, 0.2, 0.4) * (1 - smooth(t, 0.45, 0.6)) : 0,
+    squash: land > 0 ? 0.07 * spring(land, 2.4, 5) : 0,
+    headAng: t < 2.1 ? early : track(t, [[2.1, -0.2], [4.6, -0.2], [5.2, -0.38], [7, -0.34]]),
+    eyes: (t > 1.95 && t < 2.6) || t > 5.4 ? 'happy' : 'open', look: 0.6, earPerk: 0.6,
+    tailLift: 0.35 + strut * 0.5 + 0.3 * smooth(t, 4.8, 5.4),
+    tailSway: id.tailSway + (strut + smooth(t, 5, 5.5)) * Math.sin(t * TAU * 2) * 0.5 * MOTION
+  });
+}
+/* Pip's choreography for "gift": trot up, offer the leaf, lean into Mama. */
+function giftPose(t, onHead) {
+  const id = idle(t, 10);
+  const x = track(t, [[0, 470], [2.6, 920]], k => 1 - (1 - k) * (1 - k)) + 16 * smooth(t, 4.9, 5.5);
+  const offer = smooth(t, 2.9, 3.4) * (1 - smooth(t, 4.0, 4.4));
+  return Object.assign(id, {
+    x, scale: PIP,
+    gait: { kind: 'trot', phase: gaitPhase(x - 470, 'trot', PIP), amt: 1 - smooth(t, 2.2, 2.65) },
+    squash: t > 2.6 ? 0.05 * spring(t - 2.6, 2.4, 5) : 0,
+    headAng: (onHead ? 0.35 : -0.35) * offer - 0.3 * smooth(t, 4.3, 4.8),
+    neckStretch: onHead ? 0 : 0.5 * offer,
+    eyes: t > 5.0 ? 'happy' : 'open', look: 0.6, earPerk: 0.5,
+    tailLift: 0.4, tailSway: id.tailSway + smooth(t, 4.6, 5.2) * Math.sin(t * TAU * 1.8) * 0.6 * MOTION
+  });
+}
+
+/* Mama Fox. 'hat' and 'gift': sitting by the den, bending to Pip.
+   'dusk': trotting over from the den and lying down behind sleeping Pip. */
+const MAMA = 2.55;
+function mamaPose(t, which, s) {
+  const id = idle(t, 9);
+  const base = { x: 1235, facing: -1, scale: MAMA, age: 1, coat: FOX.mama };
+  if (which === 'dusk') {
+    const x = track(t, [[1.0, 1330], [3.6, 870]], ease.inOut);
+    const lie = ease.inOut(seg(t, 3.6, 4.6));
+    const rest = reach('dusk', Object.assign({}, base, { x: 870, y: GROUND - 16, crouch: 1, headAng: 0.35, paws: { fn: [20, 0], ff: [16, 0] } }), 'mouth', [730, 664]);
+    return Object.assign(id, base, {
+      x, y: GROUND - 16,
+      gait: { kind: 'trot', phase: gaitPhase(1330 - x, 'trot', MAMA), amt: smooth(t, 1.0, 1.3) * (1 - smooth(t, 3.3, 3.65)) },
+      crouch: lie, paws: { fn: [20 * lie, 0], ff: [16 * lie, 0] },
+      headX: rest.hx * lie, headY: rest.hy * lie, headAng: 0.35 * lie,
+      eyes: t > 5.0 ? 'sleep' : 'open', earBack: 0.3 * lie,
+      tailLift: -0.3 * lie, tailCurl: -0.8 * lie, tailSway: id.tailSway * (1 - lie * 0.7)
+    });
+  }
+  const sit = Object.assign({}, base, { sit: 1, tailLift: -1.15, tailCurl: -1.4 });
+  let hx = 0, hy = 0, ang = 0.05, eyes = 'open';
+  if (which === 'hat') {
+    const pip = anchor(foxRig(hatPose(7, s.leafSpot !== 'head')), 'headTop');
+    const r = reach('hat' + s.leafSpot, Object.assign({}, sit, { headAng: 0.5 }), 'nose', [pip[0] + 34, pip[1] - 20]);
+    const lean = ease.inOut(seg(t, 4.8, 5.5));
+    hx = r.hx * lean; hy = r.hy * lean; ang = 0.05 + 0.45 * lean;
+    if (t > 5.5) eyes = 'happy';
+  } else {
+    const onHead = s.leafSpot === 'head';
+    const leaf = anchor(foxRig(giftPose(3.8, onHead)), onHead ? 'headTop' : 'mouth');
+    const take = reach('take' + s.leafSpot, Object.assign({}, sit, { headAng: 0.45 }), 'mouth', [leaf[0] + 10, leaf[1] - 6]);
+    const pip = anchor(foxRig(giftPose(7, onHead)), 'headTop');
+    const nuz = reach('nuz' + s.leafSpot, Object.assign({}, sit, { headAng: 0.45 }), 'nose', [pip[0] + 30, pip[1] - 22]);
+    const k1 = ease.inOut(seg(t, 3.35, 3.8)) * (1 - ease.inOut(seg(t, 4.1, 4.6)));
+    const k2 = ease.inOut(seg(t, 4.9, 5.6));
+    const tilt = smooth(t, 4.3, 4.7) * (1 - smooth(t, 4.9, 5.3));
+    hx = take.hx * k1 + nuz.hx * k2; hy = take.hy * k1 + nuz.hy * k2;
+    ang = 0.05 + 0.4 * k1 + 0.4 * k2 - 0.3 * tilt;
+    if (t > 5.6) eyes = 'happy';
+  }
+  return Object.assign(id, sit, {
+    headX: hx, headY: hy, headAng: ang, eyes, blink: eyes === 'open' ? id.blink : 0,
+    earPerk: 0.4, tailSway: id.tailSway * 0.4
+  });
+}
+
+/* =====================================================================
+   6. SOUNDS                          [STORY: Pip and the Maple Leaf]
+   Effects this story adds to the shared sound core (choice, chime, ding,
+   hop, tap, rustle and bigRustle are already there).
+   ===================================================================== */
+Object.assign(sound.fx, {
+  call() { this.note(NOTE.E5, 0, 0.22); this.note(NOTE.C5, 0.3, 0.22); },
+  dream() { [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((f, i) => this.note(f, i * 0.18, 0.14, 2.2)); }
+});
+
+/* =====================================================================
+   7. BOOT                        [SHARED v2 - identical in every Pip story]
+   ===================================================================== */
+function boot() {
+  updateMotionPref();
+  bindUI();
+  resizeCanvas();
+  validateStory();
+  restart();
+  requestAnimationFrame(frame);
+}
+try { boot(); } catch (err) { showFatal(err); }
+</script>
+</body>
+</html>
