@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storybooks</title>
+<meta name="description" content="Animated picture books where you choose what happens next.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 8C12 5 7 5 3 6v19c4-1 9-1 13 2 4-3 9-3 13-2V6c-4-1-9-1-13 2z' fill='%23E8743B'/%3E%3Cpath d='M16 8v19' stroke='%23FFF4E2' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bark: #3A2A1E;
+    --bark-soft: #6B5545;
+    --fox: #E8743B;
+    --cream: #FFF4E2;
+    --paper: #FFF8EC;
+    --maple: #B03A22;
+    --gold: #FFC877;
+    --amber: #B8642E;
+  }
+  * { box-sizing: border-box; }
+  html { background: #1c120c; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(ellipse 120% 70% at 50% 0%, #4b3526 0%, #2a1c13 55%, #1c120c 100%) no-repeat;
+    color: var(--cream);
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, "Times New Roman", serif;
+    line-height: 1.5;
+  }
+  a { color: inherit; }
+
+  .wrap { width: min(1180px, 100% - 2.5rem); margin: 0 auto; }
+
+  /* --- Masthead -------------------------------------------------------- */
+  .masthead { padding: clamp(2.5rem, 7vw, 4.5rem) 0 clamp(1.5rem, 4vw, 2.5rem); text-align: center; }
+  .eyebrow {
+    margin: 0 0 0.4rem;
+    color: var(--gold);
+    font-size: 0.85rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.6rem, 7vw, 4.2rem);
+    font-weight: normal;
+    line-height: 1.05;
+  }
+  .flourish { display: block; width: 7rem; height: 0.9rem; margin: 0.9rem auto 0.8rem; color: var(--fox); }
+  .tagline { margin: 0 auto; max-width: 34rem; font-size: 1.1rem; color: rgba(255, 244, 226, 0.82); }
+
+  /* --- A shelf per folder ---------------------------------------------- */
+  .shelf { padding: 1.5rem 0 2.75rem; }
+  .shelf + .shelf { border-top: 1px solid rgba(255, 200, 119, 0.14); }
+  .shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
+  h2 { margin: 0; font-size: clamp(1.6rem, 3.5vw, 2rem); font-weight: normal; }
+  .count { margin: 0; color: var(--gold); font-size: 0.95rem; }
+  .shelf-blurb { margin: 0.35rem 0 0; max-width: 46rem; color: rgba(255, 244, 226, 0.8); }
+
+  .books {
+    list-style: none;
+    margin: 1.5rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+    gap: 1.5rem;                 /* the script evens out the rows (see BOOK_MIN) */
+  }
+
+  /* --- A book card ----------------------------------------------------- */
+  .book {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--paper);
+    color: var(--bark);
+    text-decoration: none;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .book:hover { transform: translateY(-4px); box-shadow: 0 16px 30px rgba(0, 0, 0, 0.45); }
+  .book:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+
+  .cover { position: relative; aspect-ratio: 16 / 9; background: var(--amber); overflow: hidden; }
+  .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cover svg { display: none; position: absolute; inset: 0; margin: auto; width: 30%; height: auto; color: rgba(255, 244, 226, 0.9); }
+  .cover.missing img { display: none; }
+  .cover.missing svg { display: block; }
+
+  .book-body { flex: 1; display: flex; flex-direction: column; gap: 0.4rem; padding: 1rem 1.15rem 1.05rem; }
+  h3 { margin: 0; font-size: 1.2rem; line-height: 1.25; }
+  .blurb { flex: 1; margin: 0; color: var(--bark-soft); font-size: 0.98rem; line-height: 1.45; }
+  .book-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 0.4rem; font-size: 0.9rem; }
+  .endings { color: var(--bark-soft); }
+  .go { margin-left: auto; color: var(--maple); font-weight: bold; white-space: nowrap; }
+  .go::after { content: "\2192"; display: inline-block; margin-left: 0.3em; transition: transform 0.2s ease; }
+  .book:hover .go::after { transform: translateX(3px); }
+
+  .empty { color: rgba(255, 244, 226, 0.8); text-align: center; padding: 3rem 0; }
+
+  footer { padding: 1.5rem 0 2.5rem; text-align: center; color: rgba(255, 244, 226, 0.55); font-size: 0.9rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .book, .go::after { transition: none; }
+    .book:hover { transform: none; }
+    .book:hover .go::after { transform: none; }
+  }
+</style>
+</head>
+<body>
+<header class="masthead wrap">
+  <p class="eyebrow">Animated picture books</p>
+  <h1>Storybooks</h1>
+  <svg class="flourish" viewBox="0 0 112 14" aria-hidden="true"><path d="M2 7h40M70 7h40" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M56 1.5c2.5 3 2.5 8 0 11-2.5-3-2.5-8 0-11zM49 7c2-2 5-2 7 0-2 2-5 2-7 0zM63 7c-2-2-5-2-7 0 2 2 5 2 7 0z" fill="currentColor"/></svg>
+  <p class="tagline">Pick a story, watch it come to life, and choose what happens next.</p>
+</header>
+
+<main class="wrap" id="library">
+  <noscript><p class="empty">These storybooks need JavaScript. Please turn it on and reload the page.</p></noscript>
+</main>
+
+<footer class="wrap">
+  <p>Tip: inside a story, press the sound button to hear it.</p>
+</footer>
+
+<script>
+/* =====================================================================
+   THE LIBRARY  (edit this list to add, reorder or describe stories)
+
+   Each shelf is a folder next to this file; each story is an .html file
+   in that folder. To add a story, or a new folder of stories:
+     1. Put the file in its folder, e.g.  bunny-storybook/ollie-and-the-snow.html
+     2. Optional cover picture (16:9):    bunny-storybook/covers/ollie-and-the-snow.jpg
+        `node tools/make-covers.mjs` makes covers for any story without one.
+     3. Add it to the list below.
+   On GitHub Pages, a story you forget to list still shows up by itself
+   (at the end of its shelf, named after its page title); listing it gives
+   it a description and its place in the order.
+
+   Fields: folder, title, blurb (shelf)
+           file, title, blurb, endings, cover (story; cover is only
+           needed if the picture is not at <folder>/covers/<file>.jpg)
+   ===================================================================== */
+const LIBRARY = [
+  {
+    folder: 'fox-storybook',
+    title: 'Pip the Fox',
+    blurb: 'Autumn adventures with Pip, a curious fox cub. You choose what Pip does next, and every story has three different endings.',
+    stories: [
+      {
+        file: 'pip-and-the-maple-leaf.html',
+        title: 'Pip and the Maple Leaf',
+        blurb: 'Plip! A red maple leaf lands right on Pip\u2019s nose, and a breezy autumn chase begins.',
+        endings: 3
+      },
+      {
+        file: 'pip-and-the-puddle-splash-storm.html',
+        title: 'Pip and the Puddle-Splash Storm',
+        blurb: 'Rain on the autumn wood means puddles to jump in, a runaway leaf umbrella and Bramble the hedgehog.',
+        endings: 3
+      },
+      {
+        file: 'pip-and-the-great-squirrel-race.html',
+        title: 'Pip and the Great Squirrel Race',
+        blurb: 'Nutmeg the squirrel wants a race to the Big Oak: over logs, through the flowers and across the stream.',
+        endings: 3
+      },
+      {
+        file: 'pip-and-the-firefly-night.html',
+        title: 'Pip and the Firefly Night',
+        blurb: 'Pip can\u2019t sleep, and Glim the little firefly is lost. Can Pip help Glim find home under the moon?',
+        endings: 3
+      }
+    ]
+  }
+];
+
+/* Finding unlisted stories on GitHub Pages. The repository is worked out
+   from the address (https://<user>.github.io/<repo>/); on a custom domain,
+   set githubRepo to 'user/repo'. */
+const SITE = {
+  findNewStories: true,
+  githubRepo: '',
+  githubBranch: '',                          // '' = the repository's default branch
+  skip: ['tools']                            // folders or folder/file.html never to list
+};
+
+/* =====================================================================
+   Below here: drawing the page (no need to edit)
+   ===================================================================== */
+const shelvesEl = document.getElementById('library');
+const shelves = new Map();                   // folder -> { list, count }
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'text') el.textContent = v;
+    else el.setAttribute(k, v);
+  }
+  el.append(...kids.filter(k => k != null && k !== ''));
+  return el;
+}
+const stem = file => file.replace(/\.html?$/i, '');
+const SMALL_WORDS = /^(a|an|and|at|by|for|in|of|on|or|the|to|with)$/i;
+const prettify = name => name.replace(/[-_]+/g, ' ').trim().split(/\s+/)
+  .map((w, i) => (i > 0 && SMALL_WORDS.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+  .join(' ');
+const urlOf = (...parts) => parts.join('/').split('/').map(encodeURIComponent).join('/');
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+const BOOK_ICON = '<svg viewBox="0 0 64 48" aria-hidden="true"><path d="M32 8C24 2 12 2 4 4v38c8-2 20-2 28 4 8-6 20-6 28-4V4C52 2 40 2 32 8z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M32 8v38" stroke="currentColor" stroke-width="3"/></svg>';
+
+function shelfFor(folder, info) {
+  if (shelves.has(folder)) return shelves.get(folder);
+  info = info || {};
+  const id = 'shelf-' + folder.replace(/[^a-z0-9_-]/gi, '-');
+  const count = h('p', { class: 'count' });
+  const list = h('ul', { class: 'books', role: 'list' });
+  shelvesEl.append(h('section', { class: 'shelf', 'aria-labelledby': id },
+    h('div', { class: 'shelf-head' }, h('h2', { id, text: info.title || prettify(folder) }), count),
+    info.blurb ? h('p', { class: 'shelf-blurb', text: info.blurb }) : null,
+    list));
+  const shelf = { list, count };
+  shelves.set(folder, shelf);
+  if (rowWatcher) rowWatcher.observe(list);
+  return shelf;
+}
+
+function addBook(folder, story, info) {
+  const shelf = shelfFor(folder, info);
+  const img = h('img', {
+    src: story.cover || urlOf(folder, 'covers', stem(story.file) + '.jpg'),
+    alt: '', width: 960, height: 540, loading: 'lazy', decoding: 'async'
+  });
+  const cover = h('div', { class: 'cover' }, img);
+  cover.insertAdjacentHTML('beforeend', BOOK_ICON);
+  const markMissing = () => cover.classList.add('missing');
+  img.addEventListener('error', markMissing);
+  if (img.complete && img.naturalWidth === 0 && img.src) markMissing();
+
+  const title = h('h3', { text: story.title || prettify(stem(story.file)) });
+  shelf.list.append(h('li', null,
+    h('a', { class: 'book', href: urlOf(folder, story.file) },
+      cover,
+      h('div', { class: 'book-body' },
+        title,
+        story.blurb ? h('p', { class: 'blurb', text: story.blurb }) : null,
+        h('div', { class: 'book-foot' },
+          story.endings ? h('span', { class: 'endings', text: plural(story.endings, 'ending', 'endings') }) : null,
+          h('span', { class: 'go', text: 'Read' }))))));
+  shelf.count.textContent = plural(shelf.list.children.length, 'story', 'stories');
+  balanceRows(shelf.list);
+  return title;
+}
+
+/* Even rows: 4 books show as 4 across or 2 x 2, never 3 + 1. A shelf too
+   short to fill one row keeps its books at a sensible size. */
+const BOOK_MIN = 250, BOOK_MAX = 440, GAP = 24;
+function balanceRows(list) {
+  const n = list.children.length;
+  if (!n || !list.clientWidth) return;
+  const fit = Math.max(1, Math.floor((list.clientWidth + GAP) / (BOOK_MIN + GAP)));
+  const cols = Math.ceil(n / Math.ceil(n / fit));
+  list.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, ' + (n < fit ? BOOK_MAX + 'px' : '1fr') + '))';
+}
+const rowWatcher = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => balanceRows(e.target))) : null;
+
+for (const shelf of LIBRARY) {
+  shelfFor(shelf.folder, shelf);
+  for (const story of shelf.stories || []) addBook(shelf.folder, story, shelf);
+}
+if (!shelves.size) shelvesEl.append(h('p', { class: 'empty', text: 'No stories on the shelves yet.' }));
+
+/* --- Unlisted stories (GitHub Pages only) -------------------------------- */
+function whichRepo() {
+  if (SITE.githubRepo) return SITE.githubRepo;
+  const host = location.hostname.match(/^([^.]+)\.github\.io$/i);
+  if (!host) return null;
+  const first = location.pathname.split('/').filter(Boolean)[0];
+  return first && !/\.html?$/i.test(first) ? host[1] + '/' + first : host[1] + '/' + host[1] + '.github.io';
+}
+
+async function repoFiles(repo) {
+  const key = 'storybooks-tree:' + repo;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (saved && Date.now() - saved.at < 10 * 60 * 1000) return saved.paths;
+  } catch (e) { /* storage blocked: just ask again */ }
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 8000);
+  try {
+    const ref = encodeURIComponent(SITE.githubBranch || 'HEAD');
+    const res = await fetch('https://api.github.com/repos/' + repo + '/git/trees/' + ref + '?recursive=1',
+      { signal: stop.signal, headers: { Accept: 'application/vnd.github+json' } });
+    if (!res.ok) return null;
+    const paths = ((await res.json()).tree || []).filter(t => t.type === 'blob').map(t => t.path);
+    try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), paths })); } catch (e) { /* fine */ }
+    return paths;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function pageTitle(folder, file) {
+  try {
+    const res = await fetch(urlOf(folder, file));
+    if (!res.ok) return null;
+    const m = (await res.text()).match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (!m) return null;
+    const decode = document.createElement('textarea');
+    decode.innerHTML = m[1];
+    return decode.value.trim() || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function findNewStories() {
+  const repo = SITE.findNewStories && whichRepo();
+  if (!repo) return;
+  const paths = await repoFiles(repo);
+  if (!paths) return;
+  const base = paths.includes('index.html') ? '' : paths.includes('docs/index.html') ? 'docs/' : '';
+  const listed = new Set(LIBRARY.flatMap(s => (s.stories || []).map(st => s.folder + '/' + st.file)));
+  const found = [];
+  for (const p of paths) {
+    if (!p.startsWith(base)) continue;
+    const parts = p.slice(base.length).split('/');
+    if (parts.length !== 2) continue;
+    const [folder, file] = parts;
+    if (!/\.html?$/i.test(file) || /^index\.html?$/i.test(file) || /^[._]/.test(folder)) continue;
+    if (SITE.skip.includes(folder) || SITE.skip.includes(folder + '/' + file) || listed.has(folder + '/' + file)) continue;
+    found.push({ folder, file });
+  }
+  found.sort((a, b) => (a.folder + '/' + a.file).localeCompare(b.folder + '/' + b.file));
+  for (const f of found) {
+    const title = addBook(f.folder, { file: f.file });
+    pageTitle(f.folder, f.file).then(t => { if (t) title.textContent = t; });
+  }
+  const empty = shelvesEl.querySelector('.empty');
+  if (found.length && empty) empty.remove();
+}
+findNewStories();
+</script>
+</body>
+</html>
