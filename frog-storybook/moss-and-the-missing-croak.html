@@ -1,0 +1,3425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moss and the Missing Croak</title>
+<style>
+  /* ------------------------------------------------------------------
+     Palette
+     ------------------------------------------------------------------ */
+  :root {
+    --bark: #3A2A1E;
+    --fox: #E8743B;
+    --cream: #FFF4E2;
+    --maple: #C8322A;
+    --gold: #FFC877;
+    --moss: #7C8240;
+    --amber: #B8642E;
+    --panel-h: 9.5rem;           /* space reserved under the picture */
+    --fade: 0.5s;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 35%, #4b3526 0%, #2a1c13 60%, #1c120c 100%);
+    color: var(--cream);
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, "Times New Roman", serif;
+    overflow: auto;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ------------------------------------------------------------------
+     Book: a 16:9 stage that fits the window, with a text panel below
+     ------------------------------------------------------------------ */
+  .book {
+    width: min(96vw, calc((100vh - var(--panel-h) - 1.5rem) * 16 / 9));
+    width: min(96vw, calc((100dvh - var(--panel-h) - 1.5rem) * 16 / 9));
+    min-width: 280px;
+    margin: 0.75rem auto;
+    border-radius: 14px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);   /* not a CSS filter: Chrome would re-blur it every frame */
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px 14px 0 0;
+    overflow: hidden;
+    background: #6b4128;
+  }
+  .pic { position: absolute; inset: 0; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+
+  /* Invisible button over the picture: click (or Enter) skips the animation */
+  .skip {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    margin: 0; padding: 0; border: 0;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 14px 14px 0 0;
+  }
+  .skip[hidden] { display: none; }
+  .skip:focus-visible { outline: 3px solid var(--gold); outline-offset: -6px; box-shadow: inset 0 0 0 7px var(--bark); }
+
+  /* Choice buttons float over the calm ground at the bottom of the picture */
+  .choices {
+    position: absolute;
+    left: 0; right: 0; bottom: 5%;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem;
+    padding: 0 4%;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity var(--fade) ease, transform var(--fade) ease;
+    pointer-events: none;
+    visibility: hidden;          /* not tabbable until revealed */
+  }
+  .choices.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; }
+
+  .choice {
+    font: inherit;
+    font-size: clamp(0.95rem, 1.7vw, 1.3rem);
+    line-height: 1.2;
+    padding: 0.7em 1.4em;
+    border-radius: 999px;
+    border: 2px solid rgba(58, 42, 30, 0.3);
+    background: var(--cream);
+    color: var(--bark);
+    box-shadow: 0 6px 18px rgba(40, 20, 8, 0.35);
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+  }
+  .choice:hover { background: var(--gold); transform: translateY(-2px); }
+  .choice:active { transform: translateY(1px); }
+
+  /* Tap moments: a prompt and a big button in the corner of the picture */
+  .act {
+    position: absolute;
+    right: 2.5%; bottom: 5%;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity var(--fade) ease, transform var(--fade) ease;
+    pointer-events: none;
+  }
+  .act.show { opacity: 1; transform: none; pointer-events: auto; }
+  .act[hidden] { display: none; }
+  .act-prompt {
+    margin: 0;
+    padding: 0.35em 0.95em;
+    border-radius: 999px;
+    background: rgba(255, 244, 226, 0.95);
+    color: var(--bark);
+    font-size: clamp(0.85rem, 1.6vw, 1.2rem);
+    font-style: italic;
+    box-shadow: 0 4px 14px rgba(40, 20, 8, 0.3);
+  }
+  .act-btn {
+    font: inherit;
+    font-weight: bold;
+    font-size: clamp(1.05rem, 2.3vw, 1.8rem);
+    padding: 0.5em 1.45em;
+    border-radius: 999px;
+    border: 3px solid var(--bark);
+    background: var(--gold);
+    color: var(--bark);
+    box-shadow: 0 5px 0 var(--amber), 0 10px 22px rgba(40, 20, 8, 0.4);
+    cursor: pointer;
+    animation: actPulse 1.1s ease-in-out infinite;
+  }
+  .act-btn:hover { background: #FFD796; }
+  .act-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--amber), 0 5px 12px rgba(40, 20, 8, 0.4); }
+  @keyframes actPulse { 50% { transform: scale(1.06); } }
+
+  /* "The End" card */
+  .theend {
+    position: absolute;
+    left: 50%; top: 9%;
+    transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 0.7rem;
+    padding: 0.9rem 1.8rem 1.1rem;
+    border-radius: 18px;
+    background: rgba(58, 42, 30, 0.78);
+    color: var(--cream);
+    opacity: 0;
+    transition: opacity var(--fade) ease;
+    pointer-events: none;
+  }
+  .theend.show { opacity: 1; pointer-events: auto; }
+  .theend[hidden] { display: none; }
+  .theend-title {
+    margin: 0;
+    font-size: clamp(1.6rem, 4.4vw, 3.2rem);
+    font-style: italic;
+    letter-spacing: 0.04em;
+  }
+
+  /* Visible focus everywhere: dark ring plus a gold halo (works on cream and on the picture) */
+  button:focus { outline: none; }
+  button:focus-visible {
+    outline: 3px solid var(--bark);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px var(--gold);
+  }
+
+  /* ------------------------------------------------------------------
+     Text panel and controls
+     ------------------------------------------------------------------ */
+  .panel {
+    background: var(--cream);
+    color: var(--bark);
+    border-radius: 0 0 14px 14px;
+    padding: 0.85rem 1.3rem 0.8rem;
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+  #storyText {
+    margin: 0;
+    min-height: 2.9em;
+    font-size: clamp(1.02rem, 1.95vw, 1.5rem);
+    line-height: 1.45;
+  }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .ctl {
+    font: inherit;
+    font-size: 0.92rem;
+    display: inline-flex; align-items: center; gap: 0.4em;
+    padding: 0.38em 0.9em;
+    border-radius: 999px;
+    border: 1.5px solid rgba(58, 42, 30, 0.45);
+    background: transparent;
+    color: var(--bark);
+    cursor: pointer;
+  }
+  .ctl svg { width: 1em; height: 1em; flex: none; }
+  .ctl:hover:not(:disabled) { background: #F6E2C2; }
+  .ctl:disabled { opacity: 0.45; cursor: default; }
+  .ctl[aria-pressed="true"] { background: var(--bark); color: var(--cream); border-color: var(--bark); }
+  a.ctl { text-decoration: none; }
+  .progress {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 0.6rem;
+    font-size: 0.92rem;
+  }
+  .dots { display: flex; gap: 0.35rem; }
+  .dots span {
+    width: 0.6rem; height: 0.6rem; border-radius: 50%;
+    border: 1.5px solid var(--amber);
+  }
+  .dots span.done { background: var(--amber); }
+  .dots span.here { background: var(--maple); border-color: var(--maple); transform: scale(1.2); }
+
+  /* ------------------------------------------------------------------
+     Small pictures (phones): the choices and "The End" sit under the
+     picture instead of covering Pip
+     ------------------------------------------------------------------ */
+  .book { container-type: inline-size; }
+  @container (max-width: 620px) {
+    .stage { aspect-ratio: auto; background: var(--cream); }   /* cream where the choices will appear */
+    .pic { position: relative; inset: auto; }
+    .stage canvas { height: auto; aspect-ratio: 16 / 9; }
+    .act { right: 2%; bottom: 4%; gap: 0.25rem; }
+    .act-prompt { font-size: 0.78rem; padding: 0.25em 0.7em; }
+    .act-btn { font-size: 1rem; padding: 0.4em 1.1em; border-width: 2px; }
+    .choices, .theend { position: static; transform: none; }
+    .choices { padding: 0.75rem 4%; gap: 0.6rem; background: var(--cream); border-bottom: 1px solid rgba(58, 42, 30, 0.15); }
+    .choices:empty { display: none; }
+    .choice { box-shadow: 0 2px 8px rgba(40, 20, 8, 0.2); }
+    .theend { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 0.5rem 1rem; border-radius: 0; background: var(--bark); padding: 0.6rem 1rem; }
+  }
+
+  /* ------------------------------------------------------------------
+     Reduced motion: quicker, calmer interface transitions
+     (the canvas scenes read the same preference in JavaScript)
+     ------------------------------------------------------------------ */
+  @media (prefers-reduced-motion: reduce) {
+    :root { --fade: 0.2s; }
+    .choices { transform: none; }
+    .choice, .choice:hover, .choice:active { transform: none; transition: background-color 0.1s; }
+  }
+  @media (prefers-reduced-motion: reduce) { .act-btn { animation: none; } }
+  html.reduced .act-btn { animation: none; }
+  html.reduced { --fade: 0.2s; }
+  html.reduced .choices { transform: none; }
+  html.reduced .choice, html.reduced .choice:hover { transform: none; }
+
+  /* Shown only without JavaScript, and the ?debug readout */
+  .noscript { margin: 0; font-size: 1.1rem; }
+  .debug {
+    position: fixed; left: 6px; top: 6px; z-index: 10;
+    padding: 2px 8px; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.7); color: #fff;
+    font: 12px/1.5 ui-monospace, Consolas, monospace;
+  }
+</style>
+</head>
+<body>
+<main class="book" aria-labelledby="bookTitle">
+  <h1 id="bookTitle" class="sr-only">Moss and the Missing Croak</h1>
+
+  <div class="stage" id="stage">
+    <div class="pic">
+      <canvas id="canvas" role="img" aria-label=""></canvas>
+      <button class="skip" id="skip" type="button" aria-label="Skip ahead in this page&rsquo;s animation"></button>
+      <div class="act" id="act" hidden>
+        <p class="act-prompt" id="actPrompt"></p>
+        <button class="act-btn" id="actBtn" type="button">Go!</button>
+      </div>
+    </div>
+    <div class="choices" id="choices" role="group" aria-label="What happens next?"></div>
+    <div class="theend" id="theEnd" hidden>
+      <p class="theend-title">The End</p>
+      <button class="choice" id="endRestart" type="button">Read again from the start</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p id="storyText" aria-live="polite"></p>
+    <noscript><p class="noscript">This storybook needs JavaScript. Please turn it on and reload the page.</p></noscript>
+    <p class="sr-only" id="announce" aria-live="assertive"></p>
+    <div class="controls">
+      <button class="ctl" id="btnBack" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Back
+      </button>
+      <button class="ctl" id="btnReplay" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Replay page
+      </button>
+      <button class="ctl" id="btnRestart" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Restart
+      </button>
+      <button class="ctl" id="btnSound" type="button" aria-pressed="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5zM11 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span id="soundLabel">Sound off</span>
+      </button>
+      <a class="ctl" id="btnLibrary" href="../index.html">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4C6.2 2.7 3.8 2.6 1.8 3.1v9.6c2-.5 4.4-.4 6.2.9 1.8-1.3 4.2-1.4 6.2-.9V3.1C12.2 2.6 9.8 2.7 8 4zM8 4v9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Library
+      </a>
+      <div class="progress">
+        <span class="dots" id="dots" aria-hidden="true"></span>
+        <span id="progressText"></span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+'use strict';
+/* =====================================================================
+   MOSS AND THE MISSING CROAK                a choose-your-path storybook, ages 4-8
+   ---------------------------------------------------------------------
+   Moss, a little green frog, wakes up on concert day without a croak and
+   goes looking for it around the pond. 10 pages, 3 endings.
+   1. STORY DATA   pages, text, choices, tap moments  [STORY]  edit here
+   2. ENGINE       page flow, clock, input            [SHARED v2]
+   3. HELPERS      math, canvas, leaves, scenery kit, fox rig, sound core
+                                                      [SHARED v2]
+   4. WORLD        this story's places, light and characters     [STORY]
+   5. SCENES       one draw function per picture                 [STORY]
+   6. SOUNDS       this story's extra sound effects              [STORY]
+   7. BOOT         start everything                              [SHARED v2]
+   Blocks marked SHARED v2 are byte-identical in every book built from
+   the storybook kit (C:\dev\animation\storybook-kit). Change them there.
+   ===================================================================== */
+
+/* =====================================================================
+   1. STORY DATA                        [STORY: Moss and the Missing Croak]
+   ---------------------------------------------------------------------
+   Each page:
+     scene     name of a picture in `scenes` (section 5)
+     duration  seconds of animation before the choices appear (3-10)
+     text      a string, or a function (state) => string
+     alt       a short description of the picture for screen readers
+     set       (optional) values merged into `state` when the page opens
+     moments   (optional) tap moments: see the ENGINE notes (section 2)
+     choices   [{ label, next, set? }]   no choices = an ending
+   State: tuck (Moss asked Tuck the turtle), zip (Moss hummed with Zip).
+   Friends Moss met turn up again at the concert.
+   Note: this part runs before the world section, so spots given as plain
+   arrays use numbers; spot functions may use the world's constants.
+   ===================================================================== */
+const INITIAL_STATE = { tuck: false, zip: false };
+
+const story = {
+  start: {
+    scene: 'wake', duration: 7.5,
+    moments: [{ type: 'tap', id: 'croak', at: 2.4, prompt: 'Tap to help Moss croak!', button: 'Croak!', spot: [600, 640, 130], sound: 'hic' }],
+    text: 'Good morning, pond! Tonight is the Big Frog Concert, so Moss takes a deep breath to practice. Hic! Out pops a bubble. Uh-oh. Where did Moss\u2019s croak go?',
+    alt: 'A sunny morning on a pond. Moss, a little green frog, sits on a lily pad, puffs up and opens wide, but only a wobbly bubble comes out. It floats up and pops. Moss looks surprised.',
+    choices: [
+      { label: 'Look under the lily pads', next: 'pads' },
+      { label: 'Ask Tuck the turtle', next: 'turtle' }
+    ]
+  },
+
+  pads: {
+    scene: 'pads', duration: 5,
+    moments: [{ type: 'collect', id: 'peek', at: 1.2, count: 3, auto: 6, linger: 1.7, prompt: 'Tap the lily pads!', button: 'Flip!', sound: 'flip' }],
+    text: 'Thwip! Moss flips up the lily pads with one long, sticky tongue. There\u2019s a fish! There\u2019s a snail! There\u2019s a whole burp of bubbles! But there\u2019s no croak.',
+    alt: 'Moss shoots out a long pink tongue and flips up three lily pads. An orange fish leaps out from under one, a snail is stuck beneath another, and bubbles float up from the third. Moss shakes its head.',
+    choices: [{ label: 'Hop across the pond', next: 'hop' }]
+  },
+
+  turtle: {
+    scene: 'turtle', duration: 7.5,
+    set: { tuck: true },
+    moments: [{ type: 'tap', id: 'knock', at: [1.5, 2.2, 2.9], prompt: 'Tap to knock on the shell!', button: 'Knock!', spot: [930, 610, 110], sound: 'knock' }],
+    text: 'Knock, knock, knock! Out comes Tuck\u2019s sleepy head. \u201cA lost croak?\u201d says Tuck, very slowly. \u201cHop across the pond, little one. Then stop, and listen.\u201d',
+    alt: 'On a mossy bank, Moss knocks on a big round turtle shell. A sleepy old turtle pokes out its head and legs, blinks, smiles and nods toward the pond.',
+    choices: [{ label: 'Hop across the pond', next: 'hop' }]
+  },
+
+  hop: {
+    scene: 'hop', duration: 6.5,
+    moments: [{ type: 'tap', id: 'hop', at: [1.0, 2.0, 3.0], prompt: 'Tap to hop!', button: 'Hop!', sound: 'boing',
+      spot: (s, n) => [STEPS[n + 1][0], STEPS[n + 1][1] - 20, 90] }],
+    text: 'Hop! Hop! Plop! Moss leaps from pad to pad, then stops to listen. Something in the reeds goes bzzzz. Something in the old log goes ooooo.',
+    alt: 'Moss leaps across the pond over three lily pads, legs stretched out behind. On the far side a blue dragonfly buzzes above the reeds, and soft sound rings drift from the dark mouth of a hollow log.',
+    choices: [
+      { label: 'Follow the bzzzz', next: 'zip' },
+      { label: 'Follow the ooooo', next: 'log' }
+    ]
+  },
+
+  zip: {
+    scene: 'zip', duration: 5.5,
+    set: { zip: true },
+    moments: [{ type: 'collect', id: 'notes', at: 1.6, count: 4, auto: 6, linger: 1.2, prompt: 'Tap the notes to catch them!', button: 'Thwip!', sound: 'catchNote' }],
+    text: 'It\u2019s Zip the dragonfly, humming a tune! Thwip, gulp! Moss catches every note. Now there is a tickly little hmmmm in Moss\u2019s tummy. Could it be a croak, waking up?',
+    alt: 'Zip, a blue dragonfly, loops above the reeds and leaves colored music notes floating in the air. Moss catches each note with a long tongue and swallows it. Moss\u2019s throat glows softly.',
+    choices: [{ label: 'Hurry to the concert', next: 'dusk' }]
+  },
+
+  log: {
+    scene: 'log', duration: 7,
+    moments: [{ type: 'tap', id: 'shout', at: 2.0, prompt: 'Tap to call into the log!', button: 'Hello!', spot: [1080, 640, 120], sound: 'hic' }],
+    text: 'Moss leans into the hollow log. \u201cHic!\u201d says Moss. \u201cHic, hic, hic!\u201d says the log. It isn\u2019t a monster at all. It\u2019s an echo!',
+    alt: 'In golden afternoon light, Moss calls into the dark mouth of a big mossy log. The word hic floats in, and three more float back out. Moss jumps, then smiles.',
+    choices: [
+      { label: 'Sing with the echo', next: 'end_echo' },
+      { label: 'Go to the concert', next: 'dusk' }
+    ]
+  },
+
+  dusk: {
+    scene: 'dusk', duration: 7.5,
+    text: s => 'The moon is up, and the whole pond is here. Grandpa Boom goes BOOM! Little Dill goes peep! Now it\u2019s Moss\u2019s turn, and everybody is looking. Gulp!' +
+      (s.zip ? ' Moss\u2019s tummy goes hmmmm.' : ''),
+    alt: 'A big moon shines on the pond. A huge old bullfrog and a tiny orange frog sing on their lily pads. Then a moonbeam lands on Moss in the middle, while pairs of eyes watch from the water.',
+    choices: [
+      { label: 'Take a giant breath', next: 'end_croak' },
+      { label: 'Drum on the lily pads', next: 'end_drums' }
+    ]
+  },
+
+  end_croak: {
+    scene: 'bigCroak', duration: 8,
+    moments: [{ type: 'mash', id: 'puff', at: 1.4, window: 3.2, prompt: 'Tap fast to puff up!', button: 'Puff!', sound: 'puff' }],
+    text: s => 'In goes the air. Moss gets rounder, and rounder, and rounder. RIBBIT! The croak was there all along. It only needed one big, brave breath.' +
+      (s.zip ? ' Zip does a loop-the-loop!' : s.tuck ? ' Tuck cheers, very slowly.' : ''),
+    alt: 'On the moonlit pond, Moss\u2019s throat swells up like a balloon. Moss lets out an enormous RIBBIT. Rings spread through the air and water, the other frogs bounce and hearts float up.'
+  },
+
+  end_drums: {
+    scene: 'drums', duration: 7.5,
+    moments: [{ type: 'collect', id: 'drum', at: 1.4, count: 4, auto: 6, linger: 1.0, prompt: 'Tap the lily pads to drum!', button: 'Bim!', sound: 'drum' }],
+    text: s => 'Bim! Bam! Boom! Plop! No croak? No problem! Moss bounces on the lily pads like drums, and the whole pond dances. Moss laughs so hard that out pops a RIBBIT!' +
+      (s.tuck ? ' Even Tuck taps a toe.' : s.zip ? ' Zip hums along.' : ''),
+    alt: 'Under the moon, Moss bounces from lily pad to lily pad, and each one booms like a drum. The big bullfrog and the tiny orange frog dance. Moss lands in the middle, laughing, and croaks a joyful RIBBIT.'
+  },
+
+  end_echo: {
+    scene: 'echo', duration: 9,
+    moments: [{ type: 'tap', id: 'sing', at: [1.4, 2.8, 4.2], prompt: 'Tap to sing!', button: 'Sing!', spot: [640, 650, 130], sound: 'sing' }],
+    text: s => 'Moss sings one tiny \u201crib.\u201d The log sings it back, bigger! Again! Bigger still! RIBBIT! Everyone hops over to hear, and the concert comes to Moss.' +
+      (s.tuck ? ' Tuck gets there last, and claps the longest.' : ''),
+    alt: 'At night by the hollow log, Moss sings and the echo grows bigger each time until it booms RIBBIT. A huge bullfrog and a tiny orange frog hop over to join in, fireflies glow and hearts float up.'
+  }
+};
+
+/* =====================================================================
+   2. ENGINE                      [SHARED v2 - identical in every Pip story]
+   ---------------------------------------------------------------------
+   Knows nothing about foxes. It opens pages, keeps `state` and the
+   history used by Back, runs the clock, fires sound cues, reveals the
+   choices when a page's animation ends, and turns pages.
+   State objects are frozen: scenes read state, they never change it.
+
+   TAP MOMENTS (page.moments) pause the story clock until the reader acts:
+     { type: 'tap',     id, at, prompt, button, auto?, spot?, sound? }
+         `at` may be a list ([2, 2.8, 3.6]) for a chain of taps; spot is
+         [x, y, r] or (state, link) => [x, y, r], where the hint ring goes.
+     { type: 'collect', id, at, count, prompt, button, auto?, linger?, sound?, result? }
+         the scene supplies targets(t, state, io) -> [{ x, y, r }]
+     { type: 'mash',    id, at, window, prompt, button, sound?, result? }
+   While a moment is open, story time stands still at `at`. Scenes animate
+   the waiting with io.raw and the moment's record io.m(id):
+     { wait, hits: [{ i, at, auto }], done, ahead }   (times in seconds since it opened)
+   Nobody can fail: a moment finishes by itself after `auto` seconds.
+   result(state, { count, byReader }) returns values merged into state on
+   the next page.
+   ===================================================================== */
+const W = 1600, H = 900;                     // logical picture size (16:9)
+
+const $ = id => document.getElementById(id);
+const canvas = $('canvas');
+const ctx = canvas.getContext('2d');
+const ui = {
+  skip: $('skip'), choices: $('choices'), theEnd: $('theEnd'), endRestart: $('endRestart'),
+  text: $('storyText'), back: $('btnBack'), replay: $('btnReplay'), restart: $('btnRestart'),
+  sound: $('btnSound'), soundLabel: $('soundLabel'), dots: $('dots'), progress: $('progressText'),
+  act: $('act'), actPrompt: $('actPrompt'), actBtn: $('actBtn'), announce: $('announce')
+};
+const SKIP_LABEL = 'Skip ahead in this page\u2019s animation';
+const DEBUG = /[?&]debug\b/.test(location.search);
+
+/* Reduced motion: MOTION scales idle movement in the scenes (1 = full). */
+const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+const forceReduced = /[?&]motion=reduce/.test(location.search);
+let MOTION = 1;
+let REDUCED = false;
+function updateMotionPref() {
+  REDUCED = forceReduced || !!(motionQuery && motionQuery.matches);
+  MOTION = REDUCED ? 0.35 : 1;
+  document.documentElement.classList.toggle('reduced', REDUCED);
+}
+
+const engine = {
+  pageId: null,          // id of the open page
+  state: null,           // frozen state for the open page
+  history: [],           // [{ id, state }] pages behind us, for Back
+  pageStart: 0,          // performance.now() at raw time 0 of this page
+  now: 0,                // latest frame time
+  lastT: 0,              // story time at the previous frame (for sound cues)
+  uiShown: false,        // choices / The End revealed?
+  transition: null,      // page-turn in progress
+  keyboardUser: false,   // last input came from the keyboard
+  scale: 1,              // backing pixels per logical unit
+  quality: 1,            // render-scale step (lowered on slow machines)
+  log: [],               // the reader's input on this page: [{ k: 'tap'|'skip'|'finish', at, i? }]
+  gates: [],             // this page's tap moments, expanded and sorted
+  sim: null,             // the latest clock result (see simulate)
+  actGate: null,         // the moment whose prompt is showing
+  heard: {},             // hits already given a sound, per moment
+  frameTimes: [], holdUntil: 0, lastTs: 0, fps: 0, drawMs: 0,
+  lost: false, drawError: false,
+  freezeAt: null         // debug: hold raw time at a value (storybook.seek)
+};
+
+const resolve = (v, state) => (typeof v === 'function' ? v(state) : v);
+const isEnding = page => !page.choices || page.choices.length === 0;
+const pageTime = () => (engine.freezeAt !== null ? engine.freezeAt : Math.max(0, (engine.now - engine.pageStart) / 1000));
+function withPageSet(state, id, extra) {
+  return Object.freeze(Object.assign({}, state, extra || {}, story[id].set || {}));
+}
+
+/* --- Tap moments: the clock --------------------------------------------- */
+/* A page's moments as a sorted list; a chain (at: [..]) becomes one entry per link. */
+function expandMoments(page, state) {
+  const list = [];
+  (page.moments || []).forEach((m, mi) => {
+    if (m.when && !m.when(state)) return;
+    const ats = Array.isArray(m.at) ? m.at : [m.at], id = m.id || 'm' + mi;
+    ats.forEach((at, n) => list.push(Object.assign({}, m, { at, n, id, key: id + ':' + n })));
+  });
+  return list.sort((a, b) => a.at - b.at);
+}
+const NO_MOMENT = Object.freeze({ ahead: true, done: false, wait: 0, hits: [] });
+/* From the raw page time and the reader's input log, work out the story
+   time and the state of every moment. Pure: the same inputs always give
+   the same answer, so replays and tests are exact. autoDelay (tests only)
+   makes every moment finish by itself after that many seconds. */
+function simulate(gates, duration, raw, log, autoDelay) {
+  const recs = {};
+  let offset = 0, li = 0, open = null, t = null;
+  for (const g of gates) {
+    let early = false;                         // a tap that came while the previous link was playing
+    let opened = g.at + offset;
+    while (li < log.length && log[li].at < opened) {
+      const e = log[li++];
+      if (e.k === 'skip') { offset = e.at - g.at; opened = e.at; } // skipping jumps story time forward to this moment
+      else if (e.k === 'tap' && g.n > 0) early = true;
+    }
+    if (raw < opened) { t = raw - offset; break; }
+    const rec = recs[g.key] = { id: g.id, key: g.key, n: g.n, type: g.type, opened, hits: [], done: false, wait: 0 };
+    const auto = autoDelay != null ? autoDelay : (g.auto || (g.type === 'collect' ? 9 : 7));
+    let release;
+    if (g.type === 'mash') {
+      release = opened + (g.window || 4);
+      while (li < log.length && log[li].at < release) {
+        const e = log[li++];
+        if (e.k === 'finish') { release = e.at; break; }
+        rec.hits.push({ i: rec.hits.length, at: e.at - opened, auto: false });
+      }
+    } else if (g.type === 'collect') {
+      const n = g.count || 1, got = new Set(), gap = autoDelay != null ? autoDelay : 0.7;
+      const missing = () => { for (let i = 0; i < n; i++) if (!got.has(i)) return i; return 0; };
+      let last = opened, finished = false;
+      while (got.size < n) {
+        const e = li < log.length ? log[li] : null, autoAt = Math.max(opened + auto, last + gap);
+        if (e && e.k === 'finish' && e.at < autoAt) {      // tests: collect the rest at once
+          li++;
+          while (got.size < n) { const i = missing(); got.add(i); rec.hits.push({ i, at: e.at - opened, auto: true }); }
+          last = e.at; finished = true;
+        } else if (e && e.at < autoAt) {                    // the reader got there first
+          li++;
+          const i = (e.i != null && e.i < n && !got.has(e.i)) ? e.i : missing();
+          got.add(i); rec.hits.push({ i, at: e.at - opened, auto: false }); last = e.at;
+        } else {                                            // help arrives
+          const i = missing();
+          got.add(i); rec.hits.push({ i, at: autoAt - opened, auto: true }); last = autoAt;
+        }
+      }
+      release = last + (finished ? 0 : (g.linger != null ? g.linger : 1));
+      while (li < log.length && log[li].at < release) {     // extra taps while the last one plays out
+        if (log[li].k === 'finish') { release = Math.max(last, log[li].at); li++; break; }
+        li++;
+      }
+    } else {                                                // a single tap
+      const e = li < log.length ? log[li] : null;
+      if (early) { release = opened; rec.hits.push({ i: 0, at: 0, auto: false }); }
+      else if (e && e.at < opened + auto) { release = e.at; li++; rec.hits.push({ i: 0, at: e.at - opened, auto: e.k === 'finish' }); }
+      else { release = opened + auto; rec.hits.push({ i: 0, at: auto, auto: true }); }
+    }
+    if (raw < release) {                                    // waiting on this moment right now
+      rec.wait = raw - opened;
+      rec.hits = rec.hits.filter(h => h.at <= rec.wait);
+      open = rec; t = g.at;
+      break;
+    }
+    rec.done = true;
+    rec.wait = release - opened;
+    offset += release - opened;
+  }
+  if (t === null) {                                         // after the last moment
+    let held = false;
+    while (li < log.length && log[li].at <= raw) {
+      const e = log[li++];
+      if (e.k !== 'tap' && e.at - offset < duration) { offset = e.at - duration; held = true; }   // skip to the held pose
+    }
+    t = held ? Math.max(duration, raw - offset) : raw - offset;
+  }
+  const left = gates.some(g => !(recs[g.key] && recs[g.key].done));
+  return { t: Math.max(0, t), raw, open, recs, left };
+}
+/* What a scene sees of the moments: io.raw (seconds since the page opened,
+   for idle life) and io.m(id) (the latest record of that moment). */
+function makeIO(sim) {
+  return {
+    raw: sim.raw,
+    open: sim.open,
+    m(id) {
+      let r = null;
+      for (const k in sim.recs) if (sim.recs[k].id === id && (!r || sim.recs[k].n > r.n)) r = sim.recs[k];
+      return r || NO_MOMENT;
+    },
+    count(id) {
+      let c = 0;
+      for (const k in sim.recs) if (sim.recs[k].id === id) c += sim.recs[k].hits.length;
+      return c;
+    }
+  };
+}
+const gateByKey = key => engine.gates.find(g => g.key === key);
+function clockNow() {
+  const page = story[engine.pageId];
+  return (engine.sim = simulate(engine.gates, page.duration, pageTime(), engine.log, null));
+}
+
+/* --- Page flow ------------------------------------------------------- */
+function openPage(id, state, mode) {
+  const page = story[id];
+  if (!page) { console.error('[story] No page called "' + id + '"'); return; }
+  engine.now = performance.now();
+  if (engine.pageId) beginTransition(mode);
+  engine.pageId = id;
+  engine.state = state;
+  engine.pageStart = engine.now;
+  engine.lastT = 0;
+  engine.uiShown = false;
+  engine.log = [];
+  engine.heard = {};
+  engine.gates = expandMoments(page, state);
+  retryQuality();
+  engine.holdUntil = engine.now + 900;      // the first frames of a page may build caches
+  hideAct();
+  clockNow();
+
+  ui.text.textContent = resolve(page.text, state);
+  canvas.setAttribute('aria-label', resolve(page.alt, state) || '');
+  if (ui.text.animate) ui.text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REDUCED ? 150 : 500, easing: 'ease-out' });
+
+  // Build the choice buttons now; they are revealed when the animation ends.
+  ui.choices.classList.remove('show');
+  ui.choices.replaceChildren();
+  (page.choices || []).forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'choice';
+    b.textContent = c.label;
+    b.addEventListener('click', () => choose(i));
+    ui.choices.appendChild(b);
+  });
+  ui.theEnd.classList.remove('show');
+  ui.theEnd.hidden = true;
+  ui.skip.hidden = false;
+  ui.back.disabled = engine.history.length === 0;
+  updateProgress();
+}
+
+/* Values the page's moments add to state (e.g. how many puddles were splashed). */
+function momentResults() {
+  const out = {}, sim = engine.sim;
+  if (!sim) return out;
+  const done = new Set();
+  for (const g of engine.gates) {
+    if (!g.result || done.has(g.id)) continue;
+    done.add(g.id);
+    let count = 0, byReader = 0;
+    for (const k in sim.recs) {
+      if (sim.recs[k].id !== g.id) continue;
+      count += sim.recs[k].hits.length;
+      byReader += sim.recs[k].hits.filter(h => !h.auto).length;
+    }
+    Object.assign(out, g.result(engine.state, { count, byReader }));
+  }
+  return out;
+}
+function choose(i) {
+  const page = story[engine.pageId];
+  const c = page.choices && page.choices[i];
+  if (!c || !engine.uiShown) return;
+  sound.play('choice');
+  const extra = Object.assign(momentResults(), c.set || {});
+  engine.history.push({ id: engine.pageId, state: engine.state });
+  openPage(c.next, withPageSet(engine.state, c.next, extra), 'forward');
+}
+function goBack() {
+  if (!engine.history.length) return;
+  const prev = engine.history.pop();
+  openPage(prev.id, prev.state, 'back');
+}
+function replay() { openPage(engine.pageId, engine.state, 'replay'); }
+function restart() {
+  engine.history = [];
+  openPage('start', withPageSet(INITIAL_STATE, 'start'), 'restart');
+}
+
+/* --- Input on the picture ---------------------------------------------- */
+/* A tap from the big button, the picture or the keyboard. While a moment is
+   open it counts as the reader's tap; between the links of a chain it is
+   kept for the next link; otherwise it skips ahead to the next moment (or
+   to the held pose at the end), never past a moment. */
+function act(pos) {
+  const sim = clockNow();
+  if (engine.uiShown) return;
+  const raw = pageTime();
+  if (sim.open) {
+    const g = gateByKey(sim.open.key), e = { k: 'tap', at: raw };
+    if (g.type === 'collect') e.i = pickTarget(sim, pos);
+    engine.log.push(e);
+  } else if (engine.actGate) {
+    engine.log.push({ k: 'tap', at: raw });
+  } else {
+    engine.log.push({ k: 'skip', at: raw });
+    engine.transition = null;
+  }
+  const after = clockNow();
+  if (!engine.uiShown && !after.left && after.t >= story[engine.pageId].duration) showUI();
+}
+/* Which target a tap on a collect moment goes to: the one under the finger,
+   else the nearest one still waiting (tapping anywhere always helps). */
+function pickTarget(sim, pos) {
+  const scene = scenes[story[engine.pageId].scene];
+  const got = new Set(sim.open.hits.map(h => h.i));
+  const g = gateByKey(sim.open.key), n = g.count || 1;
+  const pts = scene.targets ? scene.targets(sim.t, engine.state, makeIO(sim)) : [];
+  let best = -1, bestD = Infinity;
+  for (let i = 0; i < n; i++) {
+    if (got.has(i)) continue;
+    if (!pos || !pts[i]) { if (best < 0) best = i; continue; }
+    const d = Math.hypot(pts[i].x - pos.x, pts[i].y - pos.y) / (pts[i].r || 60);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best < 0 ? 0 : best;
+}
+function stagePos(e) {
+  if (!e || !e.detail) return null;          // keyboard "clicks" have no position
+  const r = canvas.getBoundingClientRect();
+  if (!r.width) return null;
+  return { x: (e.clientX - r.left) / r.width * W, y: clamp((e.clientY - r.top) / r.height, 0, 1) * H };
+}
+
+/* The prompt and big button for the open moment (kept up between the links of a chain). */
+function syncAct(sim) {
+  let g = sim.open ? gateByKey(sim.open.key) : null;
+  if (!g && engine.actGate && !engine.uiShown) {
+    const next = engine.gates.find(x => !(sim.recs[x.key] && sim.recs[x.key].done));
+    if (next && next.id === engine.actGate.id && next.at - sim.t < 1.6) g = engine.actGate;
+  }
+  if (g && engine.actGate && g.id === engine.actGate.id) { engine.actGate = g; return; }
+  if (!g) { if (engine.actGate) hideAct(); return; }
+  engine.actGate = g;
+  ui.actPrompt.textContent = g.prompt || 'Tap the picture!';
+  ui.actBtn.textContent = g.button || 'Go!';
+  ui.act.hidden = false;
+  void ui.act.offsetWidth;
+  ui.act.classList.add('show');
+  ui.skip.setAttribute('aria-label', g.prompt || 'Tap the picture');
+  ui.skip.tabIndex = -1;
+  ui.announce.textContent = g.prompt || '';
+  if (engine.keyboardUser || document.activeElement === ui.skip) ui.actBtn.focus({ preventScroll: true });
+}
+function hideAct() {
+  const hadFocus = document.activeElement === ui.actBtn;
+  engine.actGate = null;
+  ui.act.classList.remove('show');
+  ui.act.hidden = true;
+  ui.skip.tabIndex = 0;
+  ui.skip.setAttribute('aria-label', SKIP_LABEL);
+  if (hadFocus && !ui.skip.hidden) ui.skip.focus({ preventScroll: true });
+}
+/* Gentle pulsing rings show where to tap; they grow clearer after a few seconds. */
+function drawHints(c, scene, sim) {
+  const g = gateByKey(sim.open.key);
+  let pts = [];
+  if (g.type === 'collect' && scene.targets) {
+    const got = new Set(sim.open.hits.map(h => h.i));
+    pts = scene.targets(sim.t, engine.state, makeIO(sim)).filter((p, i) => p && !got.has(i));
+  } else if (g.spot) {
+    const s = typeof g.spot === 'function' ? g.spot(engine.state, g.n) : g.spot;
+    pts = [Array.isArray(s) ? { x: s[0], y: s[1], r: s[2] || 60 } : s];
+  }
+  const strength = 0.4 + 0.6 * smooth(sim.open.wait, 1.5, 3);
+  c.save();
+  for (const p of pts) {
+    for (let j = 0; j < 2; j++) {
+      const ph = (sim.raw * (REDUCED ? 0.5 : 1.1) + j * 0.5) % 1;
+      const r = (p.r || 60) * (0.8 + 0.5 * ph);
+      c.globalAlpha = (1 - ph) * 0.85 * strength;
+      c.strokeStyle = '#FFE7B0'; c.lineWidth = 5;
+      c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.stroke();
+      c.globalAlpha *= 0.5;
+      c.strokeStyle = '#B8642E'; c.lineWidth = 2;
+      c.beginPath(); c.arc(p.x, p.y, r + 4, 0, TAU); c.stroke();
+    }
+  }
+  c.restore();
+}
+/* A sound for each new hit (live play only). */
+function momentSounds(sim) {
+  for (const k in sim.recs) {
+    const r = sim.recs[k], g = gateByKey(k);
+    const n = r.hits.length, had = engine.heard[k] || 0;
+    if (n > had && g && g.sound) sound.play(g.sound, n - 1);
+    engine.heard[k] = n;
+  }
+}
+
+function showUI() {
+  engine.uiShown = true;
+  hideAct();
+  const page = story[engine.pageId];
+  const skipHadFocus = document.activeElement === ui.skip;
+  ui.skip.hidden = true;
+  let first;
+  if (isEnding(page)) {
+    ui.theEnd.hidden = false;
+    void ui.theEnd.offsetWidth;             // let the fade-in run
+    ui.theEnd.classList.add('show');
+    first = ui.endRestart;
+    sound.play('chime');
+  } else {
+    ui.choices.classList.add('show');
+    first = ui.choices.querySelector('button');
+  }
+  if (first && (engine.keyboardUser || skipHadFocus)) first.focus({ preventScroll: true });
+}
+
+/* --- Progress: page n of (n + longest way to an ending from here) ---- */
+const longestMemo = {};
+function longestFrom(id, seen = new Set()) {
+  if (longestMemo[id] !== undefined) return longestMemo[id];
+  const page = story[id];
+  if (!page || isEnding(page)) return (longestMemo[id] = 0);
+  if (seen.has(id)) return 0;               // guard against loops
+  seen.add(id);
+  let best = 0;
+  for (const c of page.choices) if (story[c.next]) best = Math.max(best, 1 + longestFrom(c.next, seen));
+  seen.delete(id);
+  return (longestMemo[id] = best);
+}
+function updateProgress() {
+  const depth = engine.history.length + 1;
+  const total = depth + longestFrom(engine.pageId);
+  ui.dots.replaceChildren();
+  for (let i = 1; i <= total; i++) {
+    const d = document.createElement('span');
+    if (i < depth) d.className = 'done';
+    else if (i === depth) d.className = 'here';
+    ui.dots.appendChild(d);
+  }
+  ui.progress.textContent = 'Page ' + depth + ' of ' + total + (isEnding(story[engine.pageId]) ? ' \u00b7 an ending' : '');
+}
+
+/* --- Page turn: snapshot the old frame, wipe it away with a soft edge - */
+const snap = document.createElement('canvas');
+const snapCtx = snap.getContext('2d');
+function beginTransition(mode) {
+  if (snap.width !== canvas.width || snap.height !== canvas.height) {
+    snap.width = canvas.width; snap.height = canvas.height;
+  }
+  snapCtx.setTransform(1, 0, 0, 1, 0, 0);
+  snapCtx.clearRect(0, 0, snap.width, snap.height);
+  snapCtx.drawImage(canvas, 0, 0);
+  const wipe = !REDUCED && (mode === 'forward' || mode === 'back');
+  engine.transition = {
+    start: engine.now,
+    dur: wipe ? 750 : (REDUCED ? 200 : 420),
+    kind: wipe ? 'wipe' : 'fade',
+    dir: mode === 'back' ? -1 : 1
+  };
+}
+function drawTransition() {
+  const tr = engine.transition;
+  if (!tr) return;
+  const p = clamp((engine.now - tr.start) / tr.dur);
+  if (p >= 1 || snap.width !== canvas.width) { engine.transition = null; return; }
+  const cw = canvas.width, ch = canvas.height;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (tr.kind === 'fade') {
+    ctx.globalAlpha = 1 - ease.inOut(p);
+    ctx.drawImage(snap, 0, 0);
+    ctx.restore();
+    return;
+  }
+  const e = ease.inOut(p), d = tr.dir, s = Math.sin(Math.PI * p), sw = cw * 0.07;
+  const edge = d > 0 ? cw * (1 - e) : cw * e;      // forward: new page comes in from the right
+  ctx.save();
+  ctx.beginPath();
+  if (d > 0) ctx.rect(0, 0, edge, ch); else ctx.rect(edge, 0, cw - edge, ch);
+  ctx.clip();
+  ctx.drawImage(snap, 0, 0);
+  ctx.restore();
+  // a warm highlight on the turning page and a soft shadow on the new one
+  let g = ctx.createLinearGradient(edge, 0, edge - d * sw, 0);
+  g.addColorStop(0, 'rgba(255,232,190,' + (0.6 * s) + ')');
+  g.addColorStop(1, 'rgba(255,232,190,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(Math.min(edge, edge - d * sw), 0, sw, ch);
+  g = ctx.createLinearGradient(edge, 0, edge + d * sw * 1.6, 0);
+  g.addColorStop(0, 'rgba(40,20,8,' + (0.45 * s) + ')');
+  g.addColorStop(1, 'rgba(40,20,8,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(Math.min(edge, edge + d * sw * 1.6), 0, sw * 1.6, ch);
+  ctx.restore();
+}
+
+/* --- Canvas size: crisp, but light enough for any computer -------------
+   The backing store is capped (1.5 device pixels per CSS pixel, 1920 wide)
+   and scaled down further by `quality` if frames come too slowly. */
+const QUALITY = [1, 0.8, 0.65, 0.5];
+function resizeCanvas() {
+  const cssW = canvas.clientWidth || canvas.getBoundingClientRect().width || 960;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.round(Math.max(320, Math.min(1920, cssW * dpr) * engine.quality));
+  const h = Math.round(w * H / W);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    engine.scale = w / W;
+    invalidateCaches();
+    engine.holdUntil = performance.now() + 900;
+  }
+}
+/* Adaptive quality: if frames arrive slowly while the page is visible, draw
+   fewer pixels. It tries finer again when a new page opens, or after three
+   smooth seconds (at most three times per visit, so it cannot flicker). */
+function watchQuality(ts) {
+  const dt = ts - engine.lastTs;
+  engine.lastTs = ts;
+  if (dt > 0 && dt < 2000) engine.fps = engine.fps ? engine.fps * 0.9 + (1000 / dt) * 0.1 : 1000 / dt;
+  if (document.hidden || ts < engine.holdUntil || !(dt > 0)) return;
+  const f = engine.frameTimes;
+  f.push(dt);
+  if (f.length > 24) f.shift();
+  const mean = typicalFrame(f);
+  engine.slowRun = dt > 250 ? (engine.slowRun || 0) + 1 : 0;
+  engine.fastRun = dt < 24 ? (engine.fastRun || 0) + 1 : 0;
+  if (engine.quality < 1 && engine.fastRun >= 90 && (engine.ups || 0) < 3) {   // it was a slow start, not a slow machine
+    engine.ups = (engine.ups || 0) + 1;
+    setQuality(-1, ts);
+    return;
+  }
+  if (engine.slowRun >= 3 || (f.length >= 24 && mean > 55)) {
+    engine.qualityWhy = engine.slowRun >= 3 ? 'three frames over 250 ms' : 'frames averaging ' + Math.round(mean) + ' ms';
+    setQuality(1, ts);
+  }
+}
+/* Mean frame time, ignoring the two slowest (one-off hiccups). */
+function typicalFrame(f) {
+  const s = f.slice().sort((a, b) => a - b).slice(0, Math.max(1, f.length - 2));
+  return s.reduce((a, b) => a + b, 0) / s.length;
+}
+/* Step the render scale down (+1) or back up (-1) and rebuild the caches. */
+function setQuality(step, ts) {
+  const i = QUALITY.indexOf(engine.quality), j = clamp(i + step, 0, QUALITY.length - 1);
+  if (j === i) return;
+  engine.quality = QUALITY[j];
+  engine.frameTimes = [];
+  engine.slowRun = engine.fastRun = 0;
+  resizeCanvas();
+  engine.holdUntil = ts + 1500;
+  console.info('[story] drawing at ' + Math.round(engine.quality * 100) + '% size' + (step > 0 ? ' to keep the animation smooth (' + engine.qualityWhy + ')' : ''));
+}
+/* On a new page, try one step finer again if the last page ran smoothly
+   (a busy moment, or a hidden window, can make frames look slow). */
+function retryQuality() {
+  const f = engine.frameTimes;
+  if (engine.quality < 1 && f.length >= 24) {
+    if (typicalFrame(f) < 26) setQuality(-1, performance.now());
+  }
+}
+function showDebug() {
+  if (!engine.dbg) {
+    engine.dbg = document.createElement('div');
+    engine.dbg.className = 'debug';
+    document.body.appendChild(engine.dbg);
+  }
+  if (engine.now - (engine.dbgAt || 0) < 400) return;
+  engine.dbgAt = engine.now;
+  engine.dbg.textContent = Math.round(engine.fps) + ' fps \u00b7 draw ' + engine.drawMs.toFixed(1) + ' ms \u00b7 size ' +
+    Math.round(engine.quality * 100) + '% \u00b7 ' + canvas.width + '\u00d7' + canvas.height +
+    ' \u00b7 ' + engine.pageId + ' t ' + (engine.sim ? engine.sim.t.toFixed(2) : '0');
+}
+
+/* --- The clock: one requestAnimationFrame loop ------------------------ */
+function frame(ts) {
+  requestAnimationFrame(frame);             // first, so an error can never stop the book
+  watchQuality(ts);
+  engine.now = ts;
+  const page = story[engine.pageId];
+  const scene = scenes[page.scene];
+  const sim = clockNow(), t = sim.t;
+  // Sound cues crossed since the last frame (not after a skip or a long pause)
+  if (scene.cues && t > engine.lastT && t - engine.lastT < 0.5) {
+    for (const c of scene.cues) {
+      if (c.at > engine.lastT && c.at <= t && (!c.when || c.when(engine.state))) sound.play(c.sound);
+    }
+  }
+  engine.lastT = t;
+  momentSounds(sim);
+  if (!engine.lost) {
+    const a = performance.now();
+    ctx.setTransform(engine.scale, 0, 0, engine.scale, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    try {
+      scene.draw(ctx, t, engine.state, makeIO(sim));
+      if (sim.open) drawHints(ctx, scene, sim);
+    } catch (err) {
+      if (!engine.drawError) { console.error(err); engine.drawError = true; }
+    }
+    engine.drawMs = performance.now() - a;
+    drawTransition();
+  }
+  syncAct(sim);
+  if (!engine.uiShown && !sim.left && t >= page.duration) showUI();
+  if (DEBUG) showDebug();
+}
+
+/* --- Story checks: run once at start-up ------------------------------- */
+function allPaths() {
+  const out = [];
+  (function walk(id, path) {
+    if (!story[id] || path.includes(id)) return;
+    const p = path.concat(id);
+    if (isEnding(story[id])) { out.push(p); return; }
+    story[id].choices.forEach(c => walk(c.next, p));
+  })('start', []);
+  return out;
+}
+function validateStory() {
+  const problems = [];
+  const ids = Object.keys(story);
+  let moments = 0;
+  if (!story.start) problems.push('There is no "start" page.');
+  for (const id of ids) {
+    const page = story[id];
+    const scene = scenes[page.scene];
+    if (!scene) problems.push('Page "' + id + '" uses unknown scene "' + page.scene + '".');
+    if (page.text === undefined) problems.push('Page "' + id + '" has no text.');
+    if (!(page.duration >= 3 && page.duration <= 10)) console.warn('[story] Page "' + id + '" lasts ' + page.duration + 's (aim for 4-8).');
+    (page.choices || []).forEach(c => {
+      if (!story[c.next]) problems.push('Page "' + id + '": choice "' + c.label + '" points to missing page "' + c.next + '".');
+    });
+    (page.moments || []).forEach((m, mi) => {
+      moments++;
+      const name = 'Page "' + id + '" moment ' + (m.id || mi);
+      if (['tap', 'collect', 'mash'].indexOf(m.type) < 0) problems.push(name + ' has unknown type "' + m.type + '".');
+      const ats = Array.isArray(m.at) ? m.at : [m.at];
+      if (ats.some(a => !(a >= 0 && a <= page.duration))) problems.push(name + ' happens outside the page (0-' + page.duration + 's).');
+      if (m.type === 'collect' && !(m.count >= 1)) problems.push(name + ' needs a count.');
+      if (m.type === 'collect' && scene && !scene.targets) problems.push(name + ': scene "' + page.scene + '" has no targets().');
+    });
+  }
+  const reached = new Set();
+  const stack = ['start'];
+  while (stack.length) {
+    const id = stack.pop();
+    if (reached.has(id) || !story[id]) continue;
+    reached.add(id);
+    (story[id].choices || []).forEach(c => stack.push(c.next));
+  }
+  ids.filter(id => !reached.has(id)).forEach(id => problems.push('Page "' + id + '" cannot be reached from "start".'));
+  const canEnd = new Set(ids.filter(id => isEnding(story[id])));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const id of ids) {
+      if (!canEnd.has(id) && (story[id].choices || []).some(c => canEnd.has(c.next))) { canEnd.add(id); grew = true; }
+    }
+  }
+  ids.filter(id => !canEnd.has(id)).forEach(id => problems.push('Page "' + id + '" never leads to an ending.'));
+
+  const paths = allPaths();
+  const endings = ids.filter(id => isEnding(story[id])).length;
+  const decisions = ids.filter(id => (story[id].choices || []).length > 1).length;
+  problems.forEach(p => console.error('[story] ' + p));
+  console.info('[story] ' + ids.length + ' pages, ' + decisions + ' decision points, ' + endings + ' endings, ' +
+    moments + ' tap moments, ' + paths.length + ' paths' + (problems.length ? '' : ' \u2014 all checks passed') + '\n' +
+    paths.map(p => '  ' + p.join(' \u2192 ')).join('\n'));
+  return { problems, paths, endings, decisions, moments, pages: ids.length };
+}
+
+/* --- Input ------------------------------------------------------------ */
+function bindUI() {
+  ui.skip.addEventListener('click', e => act(stagePos(e)));
+  ui.actBtn.addEventListener('click', () => act(null));
+  ui.back.addEventListener('click', goBack);
+  ui.replay.addEventListener('click', replay);
+  ui.restart.addEventListener('click', restart);
+  ui.endRestart.addEventListener('click', restart);
+  ui.sound.addEventListener('click', () => {
+    const on = sound.toggle();
+    ui.sound.setAttribute('aria-pressed', String(on));
+    ui.soundLabel.textContent = on ? 'Sound on' : 'Sound off';
+    if (on) sound.play('choice');
+  });
+  window.addEventListener('keydown', e => {
+    engine.keyboardUser = true;
+    const idle = !document.activeElement || document.activeElement === document.body;
+    if (idle && !engine.uiShown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); act(null); }
+  });
+  window.addEventListener('pointerdown', () => { engine.keyboardUser = false; }, true);
+  if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(canvas);
+  window.addEventListener('resize', resizeCanvas);
+  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', updateMotionPref);
+  // If the graphics card resets, Chrome may drop the canvas; repaint everything when it comes back.
+  canvas.addEventListener('contextlost', e => { e.preventDefault(); engine.lost = true; });
+  canvas.addEventListener('contextrestored', () => { engine.lost = false; invalidateCaches(true); });
+}
+/* If the book cannot start, say so kindly instead of showing a blank page. */
+function showFatal(err) {
+  console.error(err);
+  try {
+    ui.text.textContent = 'Sorry! This storybook could not start in this browser. Please try reloading the page, or open it in another browser.';
+    ui.skip.hidden = true;
+  } catch (e) { /* nothing more we can do */ }
+}
+
+/* --- A small hook for testing every path from the console ------------- */
+window.storybook = {
+  story,
+  get page() { return engine.pageId; },
+  get state() { return engine.state; },
+  get t() { return engine.sim ? engine.sim.t : 0; },
+  get raw() { return pageTime(); },
+  get open() { return engine.sim && engine.sim.open ? engine.sim.open.key : null; },
+  get uiShown() { return engine.uiShown; },
+  get quality() { return engine.quality; },
+  go(id, state) { engine.history = []; openPage(id, withPageSet(state || INITIAL_STATE, id), 'restart'); },
+  act: () => act(null),
+  tap: (x, y) => act({ x, y }),
+  skip() { if (!(engine.sim && engine.sim.open)) act(null); },
+  /* Finish every moment and the page at once (for walking paths). */
+  finish() {
+    for (let n = 0; n < 60 && !engine.uiShown; n++) {
+      const sim = clockNow();
+      engine.log.push({ k: sim.open ? 'finish' : 'skip', at: pageTime() });
+      const s2 = clockNow();
+      if (!s2.left && s2.t >= story[engine.pageId].duration) showUI();
+    }
+    return engine.uiShown;
+  },
+  choose(i) { if (!engine.uiShown) this.finish(); choose(i); },
+  back: () => goBack(),
+  replay: () => replay(),
+  restart: () => restart(),
+  seek(raw) { engine.freezeAt = raw; },     // hold the picture at raw time (for checking frames)
+  play() { engine.now = performance.now(); engine.pageStart = engine.now - pageTime() * 1000; engine.freezeAt = null; },
+  paths: () => allPaths(),
+  validate: () => validateStory(),
+  /* Draw a page at raw time into any 2D context, with every moment
+     finishing by itself after `autoDelay` seconds. Returns the clock. */
+  render(c, id, raw, state, autoDelay = 0.6, log = []) {
+    const page = story[id], st = withPageSet(state || INITIAL_STATE, id);
+    const sim = simulate(expandMoments(page, st), page.duration, raw, log, autoDelay);
+    c.setTransform(engine.scale, 0, 0, engine.scale, 0, 0);
+    scenes[page.scene].draw(c, sim.t, st, makeIO(sim));
+    return sim;
+  },
+  /* A pixel hash of render() (determinism check). */
+  hashAt(id, raw, state, autoDelay) {
+    const c = document.createElement('canvas');
+    c.width = canvas.width; c.height = canvas.height;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    this.render(x, id, raw, state, autoDelay);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let h = 2166136261;
+    for (let i = 0; i < d.length; i += 4) { h ^= d[i] + (d[i + 1] << 8) + (d[i + 2] << 16); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  }
+};
+
+/* =====================================================================
+   3. HELPERS                     [SHARED v2 - identical in every Pip story]
+   ---------------------------------------------------------------------
+   3a math and timing, 3b colour and canvas, 3c maple leaves, 3d scenery
+   kit (light, motes, overlay), 3e the fox rig, 3f sound.
+   Performance rule: nothing here uses ctx.filter or full-screen blend
+   modes per frame. Soft things are painted small and scaled up, and
+   anything that does not move is painted once and cached.
+   The story's world section must define HORIZON and GROUND.
+   ===================================================================== */
+
+/* --- 3a. Math, seeded randomness, easing, timing ---------------------- */
+const TAU = Math.PI * 2;
+const mod = (a, m) => ((a % m) + m) % m;
+function clamp(v, a = 0, b = 1) { return v < a ? a : v > b ? b : v; }
+function lerp(a, b, k) { return a + (b - a) * k; }
+function seg(t, a, b) { return clamp((t - a) / (b - a)); }          // progress of t through [a, b]
+function smooth(t, a, b) { const k = seg(t, a, b); return k * k * (3 - 2 * k); }
+const ease = {
+  inOut: k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+  out: k => 1 - Math.pow(1 - k, 3),
+  in: k => k * k * k,
+  sine: k => -(Math.cos(Math.PI * k) - 1) / 2,
+  outBack: k => { const c = 1.6; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); },
+  linear: k => k
+};
+/* Seeded generator for one-off layouts (backgrounds, piles). */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/* Stateless hash: the same (i, seed) always gives the same 0..1 value.
+   Used at draw time instead of Math.random(), so every replay is identical. */
+function hash(i, seed = 0) {
+  let h = (Math.imul(i | 0, 374761393) + Math.imul(seed | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+/* Keyframes: track(t, [[t0, v0], [t1, v1], ...]) eased between keys. */
+function track(t, keys, ez = ease.inOut) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const [t0, v0] = keys[i - 1], [t1, v1] = keys[i];
+      return lerp(v0, v1, ez((t - t0) / (t1 - t0)));
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+/* Damped wobble after an impact: 1 at dt = 0, settling to 0. */
+function spring(dt, freq = 2.6, damp = 5) { return dt <= 0 ? 0 : Math.exp(-damp * dt) * Math.cos(TAU * freq * dt); }
+const wave = (t, f, ph = 0) => Math.sin(TAU * f * t + ph);
+/* Blinks and ear flicks on a seeded, irregular schedule (pure functions of t). */
+function blinkAt(t, seed = 0) {
+  const P = 3.6, i = Math.floor(t / P), d = t - (i * P + 0.5 + hash(i, seed) * 2.4);
+  return d > 0 && d < 0.2 ? Math.sin((d / 0.2) * Math.PI) : 0;
+}
+function earFlickAt(t, seed = 0) {
+  const P = 4.2, i = Math.floor(t / P), d = t - (i * P + 0.7 + hash(i, seed + 7) * 2.6);
+  return d > 0 && d < 0.32 ? Math.sin((d / 0.32) * Math.PI) * (hash(i, seed + 9) > 0.5 ? 1 : 0.6) : 0;
+}
+
+/* --- 3b. Colour and canvas utilities ---------------------------------- */
+const PAL = {
+  bark: '#3A2A1E', fox: '#E8743B', cream: '#FFF4E2', maple: '#C8322A',
+  gold: '#FFC877', moss: '#7C8240', amber: '#B8642E'
+};
+const LEAF_COLORS = ['#C8322A', '#B8642E', '#E8743B', '#D9902F', '#9E3A22', '#E2A13C', '#A8452A'];
+const _rgb = {};
+function hexRgb(h) {
+  return _rgb[h] || (_rgb[h] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+}
+function mixColor(a, b, k) {
+  const A = hexRgb(a), B = hexRgb(b);
+  return '#' + [0, 1, 2].map(i => Math.round(lerp(A[i], B[i], clamp(k))).toString(16).padStart(2, '0')).join('');
+}
+function rgba(hex, a) { const c = hexRgb(hex); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+
+/* Off-screen paintings that never change (sky, trees, pile) are cached per
+   size. `res` < 1 paints at lower resolution: drawn back at full size, the
+   picture comes out soft, which is how this book blurs (cheaply).
+   Off-screen canvases are painted on the CPU (willReadFrequently keeps
+   them there): with a graphics card, Chrome would otherwise compile a
+   pile of GPU shaders for all those paths and gradients before the first
+   picture appears. Each finished painting is uploaded once. */
+const OFFSCREEN = { willReadFrequently: true };
+const caches = new Map();
+function invalidateCaches(all) {
+  caches.clear();
+  if (all) for (const k in layers) delete layers[k];
+}
+function makeCanvas(w, h, res) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w * engine.scale * res));
+  c.height = Math.max(1, Math.ceil(h * engine.scale * res));
+  const x = c.getContext('2d', OFFSCREEN);
+  x.setTransform(engine.scale * res, 0, 0, engine.scale * res, 0, 0);
+  return { c, x };
+}
+function cached(key, w, h, paint, res = 1) {
+  let c = caches.get(key);
+  if (c) return c;
+  const m = makeCanvas(w, h, res);
+  paint(m.x);
+  caches.set(key, m.c);
+  return m.c;
+}
+/* A one-off soft layer (not cached): paint it small, then draw it at
+   full size into a cache with x.drawImage(lowres(...), 0, 0, w, h). */
+function lowres(w, h, res, paint) {
+  const m = makeCanvas(w, h, res);
+  paint(m.x);
+  return m.c;
+}
+/* A reusable scratch layer (cleared on each use), in logical units. */
+const layers = {};
+function scratch(name, w, h, res = 1) {
+  let L = layers[name];
+  const k = engine.scale * res;
+  const pw = Math.max(1, Math.ceil(w * k)), ph = Math.max(1, Math.ceil(h * k));
+  if (!L) { const c = document.createElement('canvas'); L = layers[name] = { c, x: c.getContext('2d', OFFSCREEN) }; }
+  if (L.c.width < pw || L.c.height < ph) { L.c.width = Math.max(L.c.width, pw); L.c.height = Math.max(L.c.height, ph); }
+  L.x.setTransform(1, 0, 0, 1, 0, 0);
+  L.x.globalCompositeOperation = 'source-over';
+  L.x.globalAlpha = 1;
+  L.x.clearRect(0, 0, pw + 2, ph + 2);
+  L.pw = pw; L.ph = ph; L.k = k;
+  return L;
+}
+
+/* Smooth closed (or open) curve through points [[x, y], ...] (Catmull-Rom). */
+function smoothPath(c, pts, closed = true) {
+  const n = pts.length;
+  c.moveTo(pts[0][0], pts[0][1]);
+  const count = closed ? n : n - 1;
+  for (let i = 0; i < count; i++) {
+    const p1 = pts[i], p2 = pts[(i + 1) % n];
+    const p0 = closed ? pts[(i - 1 + n) % n] : pts[Math.max(0, i - 1)];
+    const p3 = closed ? pts[(i + 2) % n] : pts[Math.min(n - 1, i + 2)];
+    c.bezierCurveTo(
+      p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+      p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6,
+      p2[0], p2[1]);
+  }
+  if (closed) c.closePath();
+}
+function polygon(c, pts) {
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath();
+}
+/* A tapered limb: a capsule from a (width wa) to b (width wb). */
+function limb(c, ax, ay, bx, by, wa, wb) {
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L, ny = dx / L, an = Math.atan2(ny, nx);
+  c.moveTo(ax + nx * wa / 2, ay + ny * wa / 2);
+  c.lineTo(bx + nx * wb / 2, by + ny * wb / 2);
+  c.arc(bx, by, wb / 2, an, an - Math.PI, true);
+  c.lineTo(ax - nx * wa / 2, ay - ny * wa / 2);
+  c.arc(ax, ay, wa / 2, an + Math.PI, an, true);
+  c.closePath();
+}
+function softEllipse(c, x, y, rx, ry, color, alpha) {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, ry / rx);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, rgba(color, alpha));
+  g.addColorStop(1, rgba(color, 0));
+  c.fillStyle = g;
+  c.fillRect(-rx, -rx, rx * 2, rx * 2);
+  c.restore();
+}
+
+/* --- 3c. Maple leaves -------------------------------------------------- */
+/* Unit maple leaf outline: tip up, centre at (0,0), five pointed lobes. */
+const MAPLE = (() => {
+  const lobes = [[0, 1], [0.95, 0.9], [-0.95, 0.9], [1.95, 0.6], [-1.95, 0.6]];
+  const pts = [];
+  const N = 150;
+  for (let i = 0; i < N; i++) {
+    const a = -Math.PI + (i / N) * TAU;                 // angle from "up"
+    let r = 0.15;
+    for (const [la, lh] of lobes) {
+      const d = Math.abs(a - la), w = 0.43;
+      if (d < w) r = Math.max(r, 0.15 + 0.35 * lh * Math.pow(1 - d / w, 1.55));
+    }
+    if (r > 0.2) r += 0.02 * Math.max(0, Math.sin(a * 15));   // small teeth
+    pts.push([Math.sin(a) * r, -Math.cos(a) * r]);
+  }
+  return pts;
+})();
+/* Draw a maple leaf. `flip` is an angle: the leaf turns over around its
+   long axis (cos < 0 shows the paler back). Size is roughly the leaf's width. */
+function drawMapleLeaf(c, x, y, size, rot, flip = 0, color = PAL.maple, alpha = 1) {
+  let fx = Math.cos(flip);
+  const back = fx < 0;
+  if (Math.abs(fx) < 0.07) fx = fx < 0 ? -0.07 : 0.07;
+  const base = back ? mixColor(color, '#F0C090', 0.35) : color;
+  c.save();
+  c.globalAlpha *= alpha;
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(size * fx, size);
+  const g = c.createRadialGradient(-0.06, -0.08, 0.02, 0, 0, 0.55);
+  g.addColorStop(0, mixColor(base, '#FFD08A', back ? 0.2 : 0.35));
+  g.addColorStop(1, mixColor(base, PAL.bark, 0.2));
+  c.fillStyle = g;
+  c.beginPath();
+  polygon(c, MAPLE);
+  c.fill();
+  c.strokeStyle = back ? 'rgba(255,244,226,0.35)' : 'rgba(110,24,16,0.35)';
+  c.lineWidth = 0.022;
+  c.lineCap = 'round';
+  c.beginPath();
+  for (const a of [0, 0.95, -0.95, 1.95, -1.95]) { c.moveTo(0, 0.1); c.lineTo(Math.sin(a) * 0.4, -Math.cos(a) * 0.4); }
+  c.stroke();
+  c.strokeStyle = mixColor(color, PAL.bark, 0.5);
+  c.lineWidth = 0.035;
+  c.beginPath();
+  c.moveTo(0, 0.1);
+  c.quadraticCurveTo(0.04, 0.3, -0.02, 0.46);
+  c.stroke();
+  c.restore();
+}
+/* A falling leaf from (x0,y0) at t0 to (x1,y1) at t1. It swings side to side like a
+   pendulum, tilts into each swing, lifts slightly at the end of a swing and flips over.
+   The swing fades out near the end, so the leaf lands exactly on target. */
+function leafFall(t, o) {
+  const k = seg(t, o.t0, o.t1);
+  const env = Math.pow(1 - k, 0.75) * smooth(k, 0, 0.12);
+  const amp = (o.amp === undefined ? 70 : o.amp) * env * (0.55 + 0.45 * MOTION);
+  const th = k * (o.swings || 3) * TAU + (o.phase || 0);
+  return {
+    x: lerp(o.x0, o.x1, k) + amp * Math.sin(th),
+    y: lerp(o.y0, o.y1, k) - amp * 0.3 * (1 - Math.cos(2 * th)) * 0.5,
+    rot: lerp(o.r0 || 0, o.r1 || 0, k) + 0.7 * Math.cos(th) * env,
+    flip: k * (o.flips === undefined ? 2 : o.flips) * TAU,
+    k
+  };
+}
+/* Leaves thrown out of a pile: launched up and out, slowed by air drag, then fluttering
+   down to the ground. A pure function of the time since the burst (dt). */
+const _landing = new Map();
+function burstLeaf(i, dt, ox, oy, groundY) {
+  const vx = (hash(i, 11) - 0.5) * 950 * (0.6 + 0.4 * MOTION);
+  const vy = -(380 + hash(i, 12) * 540) * (0.7 + 0.3 * MOTION);
+  const kd = 2.4, vt = 100 + hash(i, 13) * 60;
+  const gy = groundY + (hash(i, 14) - 0.5) * 50;
+  const sway = (25 + hash(i, 15) * 40) * (0.5 + 0.5 * MOTION), w = 2 + hash(i, 16) * 2, ph = hash(i, 17) * TAU;
+  const tApex = Math.log((vt - vy) / vt) / kd;
+  const posY = tt => oy + vt * tt + ((vy - vt) / kd) * (1 - Math.exp(-kd * tt));
+  const key = i + ':' + ox + ':' + oy + ':' + groundY + ':' + MOTION;
+  let tLand = _landing.get(key);
+  if (tLand === undefined) {
+    let a = tApex, b = tApex + 40;
+    for (let n = 0; n < 40; n++) { const m = (a + b) / 2; if (posY(m) < gy) a = m; else b = m; }
+    tLand = b;
+    _landing.set(key, tLand);
+  }
+  const tt = Math.min(Math.max(dt, 0), tLand);
+  const e = 1 - Math.exp(-kd * tt);
+  const flutter = smooth(tt, tApex * 0.6, tApex + 0.6);
+  return {
+    x: ox + (vx / kd) * e + sway * Math.sin(w * tt + ph) * flutter,
+    y: Math.min(gy, posY(tt)),
+    rot: hash(i, 18) * TAU + (hash(i, 19) - 0.5) * 6 * e + 0.6 * Math.cos(w * tt + ph) * flutter,
+    flip: tt * (2 + hash(i, 20) * 4),
+    size: 22 + hash(i, 21) * 18,
+    color: LEAF_COLORS[Math.floor(hash(i, 22) * LEAF_COLORS.length)],
+    landed: dt >= tLand
+  };
+}
+
+/* --- 3d. Scenery kit: trees, light shafts, motes, overlay --------------
+   A "look" describes the light of a place:
+   { sky: [4 colours top to horizon], sun: [x, y], sunCore, glow, far, mid,
+     haze, ground: [4 colours back to front], light (0..1), shadow,
+     hues? (tree crown colours), vignette? }                                 */
+const AUTUMN_HUES = ['#C8322A', '#D9902F', '#B8642E', '#E2A13C', '#9E3A22', '#C46A2A', '#D4A040'];
+
+/* A tree crown, painted in two passes: a soft body of overlapping glows,
+   shaded toward the sun, then hundreds of small leaf dabs for texture.
+   The sun is behind the trees, so the edges facing it glow. */
+function paintCrown(x, rng, cx, cy, rw, rh, color, L, detail) {
+  const hues = L.hues || AUTUMN_HUES;
+  const sa = Math.atan2(L.sun[1] - cy, L.sun[0] - cx), lx = Math.cos(sa), ly = Math.sin(sa);
+  for (let i = 0; i < 12 + detail * 6; i++) {
+    const a = rng() * TAU, d = Math.pow(rng(), 0.6), ox = Math.cos(a) * d, oy = Math.sin(a) * d;
+    const bx = cx + ox * rw, by = cy + oy * rh, r = (0.38 + rng() * 0.3) * Math.min(rw, rh) * (1 - d * 0.3);
+    const lit = clamp(0.5 + 0.5 * (ox * lx + oy * ly));
+    const col = mixColor(mixColor(color, L.shadow, 0.3 * (1 - lit)), L.glow, 0.25 * lit);
+    const g = x.createRadialGradient(bx, by, 0, bx, by, r);
+    g.addColorStop(0, rgba(col, 0.8)); g.addColorStop(0.55, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0));
+    x.fillStyle = g;
+    x.beginPath(); x.arc(bx, by, r, 0, TAU); x.fill();
+  }
+  const ds = detail * 0.9;
+  for (let i = 0; i < detail * 90; i++) {
+    const a = rng() * TAU, d = Math.sqrt(rng()), ox = Math.cos(a) * d, oy = Math.sin(a) * d;
+    const lit = clamp(0.45 + 0.6 * (ox * lx + oy * ly));
+    const hue = hues[Math.floor(rng() * hues.length)];
+    const col = mixColor(mixColor(mixColor(hue, color, 0.55), L.shadow, 0.4 * (1 - lit)), L.glow, 0.5 * lit * lit);
+    x.fillStyle = rgba(col, 0.45 + rng() * 0.4);
+    x.beginPath();
+    x.ellipse(cx + ox * rw * 1.05, cy + oy * rh * 1.05, (2 + rng() * 4) * ds, (1.5 + rng() * 2.5) * ds, rng() * TAU, 0, TAU);
+    x.fill();
+  }
+}
+function paintTrunk(x, bx, by, h, wb, wt, bend, col) {
+  x.fillStyle = col;
+  x.beginPath();
+  x.moveTo(bx - wb / 2, by);
+  x.quadraticCurveTo(bx - wb * 0.35 + bend, by - h * 0.5, bx - wt / 2 + bend * 1.4, by - h);
+  x.lineTo(bx + wt / 2 + bend * 1.4, by - h);
+  x.quadraticCurveTo(bx + wb * 0.35 + bend, by - h * 0.5, bx + wb / 2, by);
+  x.closePath();
+  x.fill();
+}
+/* A whole tree: trunk, a few branches reaching into the crown, the crown. */
+function paintTree(x, L, rng, bx, by, h, rw, tint, hazeMix, detail) {
+  const hues = L.hues || AUTUMN_HUES;
+  const hue = hues[Math.floor(rng() * hues.length)];
+  const col = mixColor(mixColor(hue, tint, 0.5), L.haze, hazeMix);
+  const trunk = mixColor(mixColor(L.bark || PAL.bark, tint, 0.3), L.haze, hazeMix * 0.9);
+  const bend = (rng() - 0.5) * 30, wb = rw * 0.17, top = by - h * 0.72;
+  paintTrunk(x, bx, by, h * 0.72, wb, wb * 0.45, bend, trunk);
+  x.strokeStyle = trunk; x.lineCap = 'round';
+  for (let b = 0; b < 3; b++) {
+    const k = 0.45 + b * 0.15 + rng() * 0.05, side = b % 2 ? 1 : -1;
+    const sx = bx + bend * k, sy = by - h * 0.72 * k;
+    x.lineWidth = wb * (0.35 - b * 0.07);
+    x.beginPath(); x.moveTo(sx, sy);
+    x.quadraticCurveTo(sx + side * rw * 0.3, sy - h * 0.08, sx + side * rw * (0.5 + rng() * 0.2), sy - h * (0.15 + rng() * 0.1));
+    x.stroke();
+  }
+  paintCrown(x, rng, bx + bend * 1.3, top - rw * 0.25, rw, rw * 0.85, col, L, detail);
+}
+
+/* Light shafts from the sun: two sets painted tiny (so they come out soft),
+   enlarged once into full-size caches, then cross-faded every frame.
+   (Enlarging a picture every frame is slow when Chrome draws in software;
+   copying one at its own size, with normal blending, is cheap.) */
+function shaftSet(L, set) {
+  return cached('shafts' + set + ':' + L.sky[0], W, H, y => y.drawImage(lowres(W, H, 0.1, x => {
+    const [sx, sy] = L.sun;
+    for (let i = 0; i < 5; i++) {
+      const a = 0.14 + i * 0.15 + hash(i, 41 + set) * 0.07, spread = 0.03 + hash(i, 42 + set) * 0.035, len = 1800;
+      const g = x.createLinearGradient(sx, sy, sx + Math.cos(a) * len, sy + Math.sin(a) * len);
+      g.addColorStop(0, rgba(L.glow, 0.3)); g.addColorStop(0.5, rgba(L.glow, 0.12)); g.addColorStop(1, rgba(L.glow, 0));
+      x.fillStyle = g;
+      x.beginPath();
+      x.moveTo(sx, sy);
+      x.lineTo(sx + Math.cos(a - spread) * len, sy + Math.sin(a - spread) * len);
+      x.lineTo(sx + Math.cos(a + spread) * len, sy + Math.sin(a + spread) * len);
+      x.closePath();
+      x.fill();
+    }
+  }), 0, 0, W, H));
+}
+function drawLightShafts(c, t, L, strength = 1) {
+  if (L.light * strength <= 0.05) return;
+  const mix = 0.5 + 0.5 * Math.sin(t * 0.35 * MOTION);
+  c.save();                         // normal blending: at this strength it looks like 'screen', at a fraction of the cost
+  c.globalAlpha = L.light * strength * (0.55 + 0.45 * mix);
+  c.drawImage(shaftSet(L, 0), 0, 0, W, H);
+  c.globalAlpha = L.light * strength * (0.55 + 0.45 * (1 - mix));
+  c.drawImage(shaftSet(L, 1), 0, 0, W, H);
+  c.restore();
+}
+/* Dust motes drifting through the light (positions are pure functions of t). */
+function moteSprite(col = '#FFE2AA') {
+  return cached('mote:' + col, 24, 24, x => {
+    const g = x.createRadialGradient(12, 12, 0, 12, 12, 12);
+    g.addColorStop(0, 'rgba(255,246,220,1)'); g.addColorStop(0.35, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0));
+    x.fillStyle = g; x.fillRect(0, 0, 24, 24);
+  });
+}
+function drawMotes(c, t, L, count = 60, col) {
+  const spr = moteSprite(col);
+  const n = Math.round(count * (REDUCED ? 0.4 : 1));
+  c.save();
+  c.globalCompositeOperation = 'screen';
+  for (let i = 0; i < n; i++) {
+    const vx = (5 + hash(i, 31) * 12) * MOTION, vy = -(3 + hash(i, 32) * 7) * MOTION, ph = hash(i, 33) * TAU;
+    const x = mod(hash(i, 34) * W + t * vx + 16 * Math.sin(t * (0.3 + hash(i, 35) * 0.4) + ph) * MOTION, W + 40) - 20;
+    const y = 180 + mod(hash(i, 36) * 680 + t * vy + 10 * Math.cos(t * 0.4 + ph) * MOTION, 700);
+    const near = clamp(1 - Math.hypot(x - L.sun[0], y - L.sun[1]) / 1400);
+    const tw = 0.6 + 0.4 * Math.sin(t * (1 + hash(i, 37) * 2) + ph);
+    const s = 3 + hash(i, 38) * 7;
+    c.globalAlpha = (0.15 + 0.7 * near) * tw * (0.35 + 0.65 * L.light);
+    c.drawImage(spr, x - s, y - s, s * 2, s * 2);
+  }
+  c.restore();
+}
+/* A few small leaves always drifting down in the distance. */
+function drawAmbientLeaves(c, t, L, n = 3, colors = LEAF_COLORS) {
+  const count = REDUCED ? 1 : n;
+  for (let i = 0; i < count; i++) {
+    const P = 7 + hash(i, 51) * 3, off = hash(i, 52) * P, k = mod(t + off, P);
+    const x0 = 250 + hash(i, 53) * 1100;
+    const f = leafFall(k, { x0, y0: -40, x1: x0 + 120 + hash(i, 54) * 160, y1: HORIZON + 30 + hash(i, 55) * 60, t0: 0, t1: P, swings: 3.5, amp: 45, flips: 3 });
+    const fade = smooth(k, 0, 0.6) * (1 - smooth(k, P - 0.8, P));
+    drawMapleLeaf(c, f.x, f.y, 16 + hash(i, 56) * 6, f.rot, f.flip, mixColor(colors[i % colors.length], L.haze, 0.35), 0.85 * fade);
+  }
+}
+/* Big out-of-focus leaves in the foreground corners (painted small = soft). */
+const FG_SIZES = [170, 150, 120];
+function fgLeafSprite(i, L, colors) {
+  const size = FG_SIZES[i];
+  const col = mixColor((colors || ['#B8642E', '#C8322A', '#9E3A22'])[i], L.shadow, 0.35);
+  return cached('fg' + i + ':' + L.sky[0] + col, size * 1.5, size * 1.5, x => {
+    drawMapleLeaf(x, size * 0.75, size * 0.75, size, 0, 0, col);
+  }, 0.22);
+}
+function drawForeground(c, t, L, colors, spots = [[95, 870, -0.7], [1530, 885, 0.75], [1300, 915, 0.25]]) {
+  spots.forEach(([x, y, r], i) => {
+    const spr = fgLeafSprite(i % 3, L, colors), sz = FG_SIZES[i % 3] * 1.5;
+    c.save();
+    c.translate(x, y);
+    c.rotate(r + 0.04 * Math.sin(t * 0.6 + i * 2) * MOTION);
+    c.drawImage(spr, -sz / 2, -sz / 2, sz, sz);
+    c.restore();
+  });
+}
+/* Colour grade. The strong soft-light grade is baked once into each cached
+   background (bakeGrade). Every frame, the actors only get one cached
+   overlay, copied at its own size: a light tint and the vignette. */
+function bakeGrade(x, L, amount = 1, keepAlpha = false, wrap = false) {   // wrap: a tile that repeats sideways, so the grade must not change with x
+  let copy = null;
+  if (keepAlpha) {                  // a cut-out painting: grade only what is painted
+    copy = document.createElement('canvas');
+    copy.width = x.canvas.width; copy.height = x.canvas.height;
+    copy.getContext('2d', OFFSCREEN).drawImage(x.canvas, 0, 0);
+  }
+  x.save();
+  x.globalCompositeOperation = 'soft-light';
+  const g = wrap ? x.createLinearGradient(0, 0, 0, H) : x.createLinearGradient(L.sun[0], L.sun[1] - 200, W, H);
+  g.addColorStop(0, rgba(L.glow, 0.5 * amount));
+  g.addColorStop(1, rgba(L.shadow, 0.45 * amount));
+  x.fillStyle = g;
+  x.fillRect(0, 0, W, H);
+  if (copy) {
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(copy, 0, 0);
+  }
+  x.restore();
+}
+function overlayFor(L) {
+  return cached('overlay:' + L.sky[0], W, H, x => {
+    const v = L.vignette || '#1E0E06';
+    const g = x.createLinearGradient(L.sun[0], L.sun[1] - 200, W, H);
+    g.addColorStop(0, rgba(L.glow, 0.12)); g.addColorStop(0.55, rgba(L.glow, 0)); g.addColorStop(1, rgba(L.shadow, 0.2));
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const vg = x.createRadialGradient(W / 2, H * 0.5, 380, W / 2, H * 0.52, 980);
+    vg.addColorStop(0, rgba(v, 0)); vg.addColorStop(1, rgba(v, 0.6));
+    x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  });
+}
+function drawOverlay(c, L) { c.drawImage(overlayFor(L), 0, 0, W, H); }
+/* Twinkling stars; `appear` 0..1 fades them in one by one. */
+function drawStars(c, t, appear, n = 70, top = 380) {
+  c.save();
+  c.fillStyle = '#FFF4E2';
+  for (let i = 0; i < n; i++) {
+    const a = smooth(appear, hash(i, 61) * 0.7, hash(i, 61) * 0.7 + 0.3);
+    if (a <= 0) continue;
+    const x = hash(i, 62) * W, y = Math.pow(hash(i, 63), 1.4) * top;
+    const tw = 0.65 + 0.35 * Math.sin(t * (1.2 + hash(i, 64) * 2.5) + i);
+    const r = 1 + hash(i, 65) * 1.8;
+    c.globalAlpha = a * tw;
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    if (r > 2.3) { c.globalAlpha = a * tw * 0.35; c.fillRect(x - r * 3, y - 0.5, r * 6, 1); c.fillRect(x - 0.5, y - r * 3, 1, r * 6); }
+  }
+  c.restore();
+}
+/* A soft round glow, from a cached sprite (cheap to draw many of). */
+function glowSprite(col) {
+  return cached('glow:' + col, 64, 64, x => {
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, rgba(col, 1)); g.addColorStop(0.25, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0));
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  }, 0.5);
+}
+function drawGlow(c, x, y, r, col, alpha = 1) {
+  if (alpha <= 0) return;
+  c.save();
+  c.globalAlpha *= alpha;
+  c.drawImage(glowSprite(col), x - r, y - r, r * 2, r * 2);
+  c.restore();
+}
+
+/* --- 3e. The fox rig ---------------------------------------------------
+   One rig draws Pip (age 0) and Mama (age 1). It is a small skeleton:
+   shoulder and hip points, two-bone legs, a neck to the head and a tail
+   spline. Every part is filled in the same coat colour so the fox reads as
+   one connected silhouette; no outlines. Local units: facing right, origin
+   on the ground under the middle of the body, y up is negative.
+   A pose with no y stands on the story's GROUND line.
+   ----------------------------------------------------------------------- */
+const SIL = '#000000';
+const FOX = { pip: '#E8743B', mama: '#D46530' };
+
+function foxProps(age) {
+  const a = clamp(age);
+  return {
+    half: lerp(23, 40, a),                       // half the shoulder-to-hip distance
+    shoulderH: lerp(37, 62, a), hipH: lerp(36, 60, a),
+    fU: lerp(18, 31, a), fL: lerp(20, 33, a),    // front leg: upper, lower
+    hU: lerp(21, 33, a), hL: lerp(18, 30, a),    // hind leg: thigh-to-hock, hock-to-paw
+    legW: lerp(12, 13.5, a),
+    neck: [lerp(13, 27, a), lerp(-20, -30, a)],  // head centre relative to the shoulder
+    head: lerp(1.28, 1.1, a), muzzle: lerp(0.92, 1.45, a), ear: lerp(1.08, 0.95, a),
+    tailLen: lerp(64, 102, a), tailW: lerp(25, 28, a),
+    chest: lerp(22, 26, a), back: lerp(15, 16, a)
+  };
+}
+const POSE = {
+  x: 0, y: null, scale: 2, facing: 1, age: 0, coat: null,
+  lift: 0,          // raised off the ground (jumps)
+  crouch: 0,        // 0 standing .. 1 belly to the ground
+  bow: 0,           // play bow: chest down, rump up
+  sit: 0,           // 0 .. 1 sitting
+  stretch: 0,       // leap stretch
+  pitch: 0,         // body rotation, + = nose up
+  gait: null,       // { kind: 'run'|'trot'|'walk'|'creep', phase, amt }
+  paws: null,       // extra paw offsets { fn:[dx,dy], ff, hn, hf }
+  headX: 0, headY: 0, headAng: 0, neckStretch: 0,
+  eyes: 'open', blink: 0, look: 0,
+  earPerk: 0, earBack: 0, earFlick: 0,
+  tailLift: 0, tailCurl: 0, tailSway: 0,
+  tailCoat: null,   // a different tail colour (e.g. a wet tail)
+  tailFluff: 1,     // tail width (a soggy tail is thinner)
+  breath: 0, squash: 0, mouth: 0,
+  parts: 'all'      // 'all' | 'body' (no tail) | 'tail'
+};
+const GAITS = {     // leg phase order: [front near, front far, hind near, hind far]
+  run:   { order: [0, 0.12, 0.5, 0.62], stride: 30, lift: 15, bob: 7, pitch: 0.09 },
+  trot:  { order: [0, 0.5, 0.5, 0], stride: 18, lift: 9, bob: 2.5, pitch: 0.02 },
+  walk:  { order: [0.25, 0.75, 0, 0.5], stride: 14, lift: 6, bob: 1.2, pitch: 0.01 },
+  creep: { order: [0.25, 0.75, 0, 0.5], stride: 12, lift: 8, bob: 0.6, pitch: 0 }
+};
+/* Gait phase for a distance travelled, so paws don't slide on the ground. */
+function gaitPhase(dist, kind, scale) { return dist / (2 * GAITS[kind].stride * scale); }
+
+/* Two-bone IK: the joint between a and b for bone lengths l1, l2.
+   bend +1 puts the joint on the forward side of the a-to-b line, -1 behind. */
+function ik(ax, ay, bx, by, l1, l2, bend) {
+  let dx = bx - ax, dy = by - ay, dist = Math.hypot(dx, dy) || 0.001;
+  const maxD = l1 + l2 - 0.01, minD = Math.abs(l1 - l2) + 0.01;
+  if (dist > maxD) { dx *= maxD / dist; dy *= maxD / dist; dist = maxD; }
+  if (dist < minD) { dx *= minD / dist; dy *= minD / dist; dist = minD; }
+  const a = Math.acos(clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1));
+  const base = Math.atan2(dy, dx);
+  const j1 = [ax + Math.cos(base + a) * l1, ay + Math.sin(base + a) * l1];
+  const j2 = [ax + Math.cos(base - a) * l1, ay + Math.sin(base - a) * l1];
+  const side = j => (j[0] - ax) * dy - (j[1] - ay) * dx;
+  const pick = side(j1) * bend >= 0 ? j1 : j2;
+  return { j: pick, other: pick === j1 ? j2 : j1, end: [ax + dx, ay + dy] };
+}
+const rot2 = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+
+/* Build the skeleton for a standing/moving fox. */
+function foxRig(pose) {
+  const p = Object.assign({}, POSE, pose);
+  if (p.y == null) p.y = GROUND;
+  const P = foxProps(p.age);
+  const G = p.gait ? GAITS[p.gait.kind] : null;
+  const ga = G ? (p.gait.amt === undefined ? 1 : p.gait.amt) : 0;
+  const ph = G ? p.gait.phase : 0;
+  const crouchK = 1 - p.crouch * 0.55;
+  const bob = G ? -G.bob * ga * (p.gait.kind === 'run' ? 0.5 + 0.5 * Math.sin(TAU * ph) : Math.abs(Math.sin(TAU * ph * 2))) : 0;
+  const half = P.half * (1 + p.stretch * 0.22) * (1 - p.sit * 0.2);
+  let S = [half - p.sit * half * 0.35, -(P.shoulderH * crouchK + p.sit * 10 - p.bow * 15) + bob - p.lift];
+  let Hp = [-half + p.sit * half * 0.45, -(P.hipH * crouchK - p.sit * (P.hipH - 15) + p.bow * 9) + bob - p.lift];
+  const pitch = p.pitch + (G ? G.pitch * ga * Math.sin(TAU * ph) : 0);
+  if (pitch) {
+    const m = [(S[0] + Hp[0]) / 2, (S[1] + Hp[1]) / 2];
+    const rs = rot2([S[0] - m[0], S[1] - m[1]], -pitch), rh = rot2([Hp[0] - m[0], Hp[1] - m[1]], -pitch);
+    S = [m[0] + rs[0], m[1] + rs[1]];
+    Hp = [m[0] + rh[0], m[1] + rh[1]];
+  }
+  const len = Math.hypot(S[0] - Hp[0], S[1] - Hp[1]);
+  const u = [(S[0] - Hp[0]) / len, (S[1] - Hp[1]) / len];
+  const d = [-u[1], u[0]];                                     // "down" across the body
+  const B = (base, a, dn) => [base[0] + u[0] * a + d[0] * dn, base[1] + u[1] * a + d[1] * dn];
+  const mid = [(S[0] + Hp[0]) / 2, (S[1] + Hp[1]) / 2];
+  const ang = Math.atan2(u[1], u[0]);
+  const chest = P.chest * (1 + 0.05 * p.breath), back = P.back * (1 + 0.03 * p.breath);
+
+  const torso = [
+    B(S, 4, -back * 0.9), B(mid, 0, -back * 0.78), B(Hp, 2, -back * 1.05), B(Hp, -12, -back * 0.35),
+    B(Hp, -15, 6), B(Hp, -7, chest * 0.85), B(mid, -4, chest * 0.72), B(S, 0, chest), B(S, 12, chest * 0.55), B(S, 15, 2)
+  ];
+
+  // Legs: shoulder and hip joints, paw targets on the ground (or tucked in the air)
+  const fJ = B(S, -1, 7), hJ = B(Hp, 1, 6);
+  const air = clamp(p.lift / 18);
+  const legs = {};
+  [['fn', fJ, 4, 0], ['ff', fJ, -9, 1], ['hn', hJ, -3, 2], ['hf', hJ, 9, 3]].forEach(([name, J, dx0, gi]) => {
+    const front = name[0] === 'f';
+    let gx = J[0] + dx0 + (front ? p.sit * 2 : p.sit * 16), gy = 0;
+    if (G) {
+      const q = ph + G.order[gi];
+      gx += -Math.cos(TAU * q) * G.stride / 2 * ga;
+      gy = -Math.max(0, Math.sin(TAU * q)) * G.lift * ga;
+    }
+    if (p.paws && p.paws[name]) { gx += p.paws[name][0]; gy += p.paws[name][1]; }
+    gy = Math.min(gy, 0);
+    const reach = front ? P.fU + P.fL : P.hU + P.hL;
+    const ax = front ? J[0] + 8 + p.stretch * 20 : J[0] - 6 - p.stretch * 22;
+    const ay = J[1] + reach * 0.82 - p.stretch * 12;
+    const tx = lerp(gx, ax, air), ty = lerp(gy, ay, air);
+    let sol, joint;
+    if (front) {
+      sol = ik(J[0], J[1], tx, ty, P.fU, P.fL, -1);
+      const w = clamp(-gy / 7) * (1 - air) + air * 0.3;       // lifted paws fold forward at the wrist
+      joint = [lerp(sol.j[0], sol.other[0], w), lerp(sol.j[1], sol.other[1], w)];
+    } else {
+      sol = ik(J[0], J[1], tx, ty, P.hU, P.hL, -1);           // hocks point backward
+      joint = sol.j;
+    }
+    legs[name] = { a: J, j: joint, b: sol.end, front };
+  });
+
+  // Head: follows the shoulder, partly following the body's tilt
+  const neckOff = rot2([P.neck[0] * (1 + p.neckStretch * 0.7) + p.headX + p.sit * 6, P.neck[1] * (1 - p.neckStretch * 0.25) + p.headY], ang * 0.5);
+  const Hc = [S[0] + neckOff[0], S[1] + neckOff[1]];
+  const head = {
+    x: Hc[0], y: Hc[1], ang: p.headAng + ang * 0.35, s: P.head, m: P.muzzle, ear: P.ear,
+    eyes: p.eyes, blink: p.blink, look: p.look, earPerk: p.earPerk, earBack: p.earBack, earFlick: p.earFlick, mouth: p.mouth
+  };
+  const neck = [B(S, -6, -back * 0.85), headPt(head, [-11, 3]), headPt(head, [8, 11]), B(S, 15, 3), B(S, 6, chest * 0.5)];
+
+  // Tail: a quadratic spline from the rump, drooping, curling up at the tip
+  const T0 = B(Hp, -11, -1);
+  const th0 = ang + Math.PI - 0.5 + p.tailLift + p.tailSway * 0.3;
+  const th1 = th0 + 0.7 + p.tailCurl + p.tailSway * 0.25;
+  const T1 = [T0[0] + Math.cos(th0) * P.tailLen * 0.5, T0[1] + Math.sin(th0) * P.tailLen * 0.5];
+  const T2 = [T1[0] + Math.cos(th1) * P.tailLen * 0.55, T1[1] + Math.sin(th1) * P.tailLen * 0.55];
+
+  const box = [-(P.half + P.tailLen + 30), -(P.shoulderH + 80 + p.lift), P.half + 75 + 20 * P.muzzle, 14];
+  return { kind: 'stand', p, P, S, Hp, u, d, B, mid, ang, torso, legs, head, neck, tail: [T0, T1, T2], box };
+}
+/* A point in head space -> body space. */
+function headPt(h, v) {
+  const r = rot2([v[0] * h.s, v[1] * h.s], h.ang);
+  return [h.x + r[0], h.y + r[1]];
+}
+/* Body space -> world, using the fox's position, facing, scale and squash. */
+function toWorld(R, v) {
+  const p = R.p;
+  return [p.x + p.facing * p.scale * (1 + p.squash * 0.5) * v[0], p.y + p.scale * (1 - p.squash) * v[1]];
+}
+/* Handy world anchors: 'headTop', 'mouth', 'nose', 'ear'. */
+const HEAD_ANCHORS = { headTop: m => [-1, -19], mouth: m => [13 + 13 * m, 6], nose: m => [12 + 17 * m, -3], ear: m => [-5, -16] };
+function anchor(R, name) { return toWorld(R, headPt(R.head, HEAD_ANCHORS[name](R.head.m))); }
+
+/* Paint a standing fox (mode 'color', or 'sil' for the flat silhouette). */
+function drawFox(c, R, mode) {
+  const sil = mode === 'sil', p = R.p, P = R.P;
+  const coat = p.coat || FOX.pip;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  const tailW = P.tailW * p.tailFluff, tailCoat = p.tailCoat || coat;
+  if (p.parts === 'tail') { drawTail(c, R.tail, tailW, tailCoat, sil, p.tailSway); c.restore(); return; }
+  const far = sil ? SIL : mixColor(coat, PAL.bark, 0.28);
+  drawLeg(c, R.legs.ff, P, far, sil, true);
+  drawLeg(c, R.legs.hf, P, far, sil, true);
+  if (p.parts !== 'body') drawTail(c, R.tail, tailW, tailCoat, sil, p.tailSway);
+
+  // Body, haunch, shoulder and neck share one gradient so they merge into one shape
+  let fill = SIL;
+  if (!sil) {
+    const top = R.B(R.mid, 0, -P.back), bot = R.B(R.mid, 0, P.chest);
+    fill = c.createLinearGradient(top[0] - 10, top[1], bot[0] + 10, bot[1]);
+    fill.addColorStop(0, mixColor(coat, '#FFC27A', 0.35));
+    fill.addColorStop(0.55, coat);
+    fill.addColorStop(1, mixColor(coat, PAL.bark, 0.3));
+  }
+  c.fillStyle = fill;
+  c.beginPath(); smoothPath(c, R.torso); c.fill();
+  c.beginPath(); smoothPath(c, R.neck); c.fill();
+  const hc = R.B(R.Hp, -3, 6), sc = R.B(R.S, 2, 8);
+  c.beginPath(); c.ellipse(hc[0], hc[1], P.half * 0.62, P.half * 0.55, R.ang + 0.3, 0, TAU); c.fill();
+  c.beginPath(); c.ellipse(sc[0], sc[1], P.half * 0.42, P.half * 0.5, R.ang, 0, TAU); c.fill();
+
+  if (!sil) {
+    // Cream chest and throat, clipped to the body so the edge stays soft and inside
+    c.save();
+    c.beginPath(); smoothPath(c, R.torso); smoothPath(c, R.neck); c.clip('nonzero');
+    c.beginPath();
+    polygon(c, [headPt(R.head, [9, 11]), headPt(R.head, [2, 15]), R.B(R.S, 16, 2), R.B(R.S, 7, P.chest * 0.8), R.B(R.S, -3, P.chest * 0.5), headPt(R.head, [-7, 11])]);
+    softFill(c, PAL.cream, 1.6);
+    c.globalAlpha = 0.55;
+    c.beginPath(); c.ellipse(...R.B(R.mid, -2, P.chest * 0.85), P.half * 0.7, 4, R.ang, 0, TAU);
+    softFill(c, PAL.cream, 1.6);
+    c.restore();
+  }
+  drawLeg(c, R.legs.hn, P, coat, sil, false);
+  drawLeg(c, R.legs.fn, P, coat, sil, false);
+  drawHead(c, R.head, coat, sil);
+  c.restore();
+}
+/* A leg: tapered upper segment in coat colour, lower segment fading into a dark sock, and a paw. */
+function drawLeg(c, leg, P, coat, sil, far) {
+  const w = P.legW, front = leg.front;
+  const w0 = front ? w * 1.1 : w * 1.45, w1 = w * 0.72, w2 = w * 0.6;
+  const sock = sil ? SIL : (far ? '#2A1D15' : PAL.bark);
+  c.fillStyle = sil ? SIL : coat;
+  c.beginPath(); limb(c, leg.a[0], leg.a[1], leg.j[0], leg.j[1], w0, w1); c.fill();
+  if (sil) c.fillStyle = SIL;
+  else {
+    const g = c.createLinearGradient(leg.j[0], leg.j[1], leg.b[0], leg.b[1]);
+    g.addColorStop(0, coat); g.addColorStop(front ? 0.1 : 0.05, coat);
+    g.addColorStop(front ? 0.45 : 0.35, sock); g.addColorStop(1, sock);
+    c.fillStyle = g;
+  }
+  c.beginPath(); limb(c, leg.j[0], leg.j[1], leg.b[0], leg.b[1], w1, w2); c.fill();
+  c.fillStyle = sock;
+  c.beginPath(); c.ellipse(leg.b[0] + 2.5, leg.b[1] - 1.2, w * 0.62, w * 0.36, 0, 0, TAU); c.fill();
+}
+
+/* The head, drawn in head space (facing right, centre of the skull at 0,0). */
+function drawHead(c, h, coat, sil) {
+  const m = h.m, nx = 13 + 18 * m;
+  c.save();
+  c.translate(h.x, h.y);
+  c.rotate(h.ang);
+  c.scale(h.s, h.s);
+  drawEar(c, h, [-6, -12.5], -0.14, coat, sil, true);
+  const shape = [[-16, -1], [-13, -11], [-4, -16], [6, -15], [13, -10], [13 + 9 * m, -5.5], [13 + 16 * m, -2.2],
+    [nx, 1.5], [13 + 14 * m, 6.2], [12, 9.5], [5, 14], [-4, 17], [-9, 15.5], [-13, 18.5], [-15, 12], [-17.5, 4]];
+  if (sil) c.fillStyle = SIL;
+  else {
+    const g = c.createRadialGradient(-3, -11, 2, 2, 0, 30);
+    g.addColorStop(0, mixColor(coat, '#FFC27A', 0.4)); g.addColorStop(0.55, coat); g.addColorStop(1, mixColor(coat, PAL.bark, 0.25));
+    c.fillStyle = g;
+  }
+  c.beginPath(); smoothPath(c, shape); c.fill();
+  if (!sil) {
+    // cream lower jaw and cheek ruff
+    c.save();
+    c.beginPath(); smoothPath(c, shape); c.clip();
+    c.beginPath();
+    smoothPath(c, [[nx - 0.5, 2.6], [13 + 10 * m, 3.6], [11, 3.2], [3, 5.2], [-6, 6.8], [-13, 8.4], [-20, 14], [-8, 24], [10, 17], [13 + 14 * m, 9]]);
+    softFill(c, PAL.cream, 0.9);
+    c.restore();
+  }
+  drawEar(c, h, [3, -13], 0, coat, sil, false);
+  if (!sil) {
+    softEllipse(c, 3, 7, 6, 3.5, '#F08A6A', 0.28);                     // warm cheek
+    const ex = 7, ey = -4.5, closed = h.eyes === 'sleep' || h.blink > 0.85;
+    c.strokeStyle = '#24170F'; c.lineCap = 'round'; c.lineWidth = 1.6;
+    if (h.eyes === 'happy') {
+      c.beginPath(); c.moveTo(ex - 4, ey + 1.2); c.quadraticCurveTo(ex, ey - 3.6, ex + 4, ey + 0.6); c.stroke();
+    } else if (closed) {
+      c.beginPath(); c.moveTo(ex - 4, ey - 0.4); c.quadraticCurveTo(ex, ey + 2.8, ex + 4, ey - 0.8); c.stroke();
+    } else {
+      const ry = 3.5 * (1 - h.blink) * (h.eyes === 'peek' ? 0.55 : 1);
+      c.fillStyle = '#24170F';
+      c.beginPath(); c.ellipse(ex, ey, 3.8, Math.max(0.6, ry), -0.15, 0, TAU); c.fill();
+      if (ry > 1.6) {
+        c.fillStyle = '#FFF4E2';
+        c.beginPath(); c.arc(ex + 1.3 + h.look, ey - 1.3, 1.2, 0, TAU); c.fill();
+      }
+      if (h.eyes === 'peek') {                                           // heavy sleepy lid
+        c.strokeStyle = mixColor(coat, PAL.bark, 0.5);
+        c.beginPath(); c.moveTo(ex - 4.2, ey - ry + 0.2); c.quadraticCurveTo(ex, ey - ry - 1.4, ex + 4.2, ey - ry); c.stroke();
+      }
+    }
+    c.strokeStyle = 'rgba(58,42,30,0.35)'; c.lineWidth = 1.2;           // fox "tear" mark
+    c.beginPath(); c.moveTo(ex + 3.8, ey + 0.8); c.quadraticCurveTo(ex + 6, ey + 2.5, ex + 8, ey + 5); c.stroke();
+    c.fillStyle = '#2A1C14';                                             // nose
+    c.beginPath(); c.ellipse(nx - 1.3, 0.3, 3.3, 2.6, 0.2, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,244,226,0.5)';
+    c.beginPath(); c.arc(nx - 2.2, -0.9, 0.8, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(58,42,30,0.6)'; c.lineWidth = 1.1;             // mouth
+    c.beginPath(); c.moveTo(13 + 14 * m, 5.6); c.quadraticCurveTo(13 + 11 * m, 7.6, 13 + 7 * m, 6.6); c.stroke();
+    if (h.mouth > 0.05) {
+      c.fillStyle = '#5A2A22';
+      c.beginPath(); c.moveTo(13 + 14 * m, 5.6); c.quadraticCurveTo(13 + 10 * m, 6 + 6 * h.mouth, 13 + 6 * m, 6.4); c.closePath(); c.fill();
+    }
+  }
+  c.restore();
+}
+/* An ear: tall and pointed, with a dark back toward the tip and a pale inside. */
+function drawEar(c, h, base, extra, coat, sil, far) {
+  const a = -0.22 + extra - h.earBack * 0.9 - h.earFlick * 0.45 + h.earPerk * 0.2;
+  c.save();
+  c.translate(base[0], base[1]);
+  c.rotate(a);
+  c.scale(h.ear, h.ear);
+  c.beginPath();
+  c.moveTo(-7, 2);
+  c.quadraticCurveTo(-6.5, -14, 0.5, -26);
+  c.quadraticCurveTo(6.5, -13, 7.5, 2);
+  c.quadraticCurveTo(0, 5, -7, 2);
+  c.fillStyle = sil ? SIL : (far ? mixColor(coat, PAL.bark, 0.3) : coat);
+  c.fill();
+  if (!sil) {
+    c.save();
+    c.clip();
+    const g = c.createLinearGradient(0, -11, 0, -22);
+    g.addColorStop(0, 'rgba(58,36,24,0)'); g.addColorStop(1, 'rgba(58,36,24,0.95)');
+    c.fillStyle = g; c.fillRect(-10, -30, 20, 22);
+    if (!far) {
+      c.fillStyle = '#F3CBA9';
+      c.beginPath(); c.moveTo(-3.2, 1); c.quadraticCurveTo(-3, -9, 0.6, -18); c.quadraticCurveTo(3.4, -8, 4, 1); c.closePath(); c.fill();
+      softEllipse(c, 0.4, -1, 5.5, 5, PAL.cream, 0.9);
+    }
+    c.restore();
+  }
+  c.restore();
+}
+/* The tail: a bushy spline, widest in the middle, with a cream tip. */
+function drawTail(c, T, W, coat, sil, sway = 0) {
+  const [P0, P1, P2] = T, N = 24, left = [], right = [];
+  let tip = P2, tipAng = 0, tipW = W / 2;
+  for (let i = 0; i <= N; i++) {
+    const s = i / N, a = 1 - s;
+    const x = a * a * P0[0] + 2 * a * s * P1[0] + s * s * P2[0];
+    const y = a * a * P0[1] + 2 * a * s * P1[1] + s * s * P2[1];
+    const tx = 2 * a * (P1[0] - P0[0]) + 2 * s * (P2[0] - P1[0]);
+    const ty = 2 * a * (P1[1] - P0[1]) + 2 * s * (P2[1] - P1[1]);
+    const tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+    const w = W * (0.45 + 0.6 * Math.sin(Math.PI * Math.min(1, s * 0.82 + 0.03))) * (1 + 0.05 * Math.sin(s * 37)) * (1 + sway * 0.06) / 2;
+    left.push([x + nx * w, y + ny * w]);
+    right.push([x - nx * w, y - ny * w]);
+    if (i === N) { tip = [x, y]; tipAng = Math.atan2(ty, tx); tipW = w; }
+  }
+  c.beginPath();
+  c.moveTo(left[0][0], left[0][1]);
+  for (let i = 1; i <= N; i++) c.lineTo(left[i][0], left[i][1]);
+  c.arc(tip[0], tip[1], tipW, tipAng + Math.PI / 2, tipAng - Math.PI / 2, true);
+  for (let i = N; i >= 0; i--) c.lineTo(right[i][0], right[i][1]);
+  c.closePath();
+  if (sil) { c.fillStyle = SIL; c.fill(); return; }
+  const g = c.createLinearGradient(P0[0], P0[1], P2[0], P2[1]);
+  g.addColorStop(0, coat); g.addColorStop(1, mixColor(coat, PAL.bark, 0.18));
+  c.fillStyle = g;
+  c.fill();
+  c.save();
+  c.clip();
+  const cx = tip[0] + Math.cos(tipAng) * tipW * 0.3, cy = tip[1] + Math.sin(tipAng) * tipW * 0.3;
+  const rg = c.createRadialGradient(cx, cy, 0, cx, cy, W * 1.35);
+  rg.addColorStop(0, PAL.cream); rg.addColorStop(0.6, PAL.cream); rg.addColorStop(0.82, 'rgba(255,244,226,0)');
+  c.fillStyle = rg;
+  c.fillRect(cx - W * 1.5, cy - W * 1.5, W * 3, W * 3);
+  c.restore();
+}
+
+/* A fox curled up asleep: a soft mound of body, the tail wrapped around the
+   front, front paws tucked under the chin and the head resting on them. */
+function foxCurledRig(pose) {
+  const p = Object.assign({
+    x: 0, y: null, scale: 2, facing: 1, age: 0, coat: null, breath: 0, squash: 0,
+    eyes: 'sleep', blink: 0, look: 0, headAng: 0.22, headLift: 0, earBack: 0.35, earFlick: 0, earPerk: 0,
+    tailSway: 0, mouth: 0
+  }, pose);
+  if (p.y == null) p.y = GROUND;
+  const P = foxProps(p.age), k = lerp(1, 1.32, p.age);
+  const head = {
+    x: 31 * k + (P.muzzle - 1) * 4, y: -21 * k - p.headLift + p.breath * 0.8, ang: p.headAng, s: P.head * 0.98,
+    m: P.muzzle, ear: P.ear, eyes: p.eyes, blink: p.blink, look: p.look,
+    earPerk: p.earPerk, earBack: p.earBack, earFlick: p.earFlick, mouth: p.mouth
+  };
+  return { kind: 'curl', p, P, k, head, box: [-75 * k, -62 * k - 40, 70 * k + 30, 16] };
+}
+function drawFoxCurled(c, R, mode) {
+  const p = R.p, P = R.P, k = R.k, sil = mode === 'sil';
+  const coat = p.coat || FOX.pip, by = 1 + 0.035 * p.breath;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  const mound = [[-48, 0], [-52, -16], [-42, -35], [-19, -46], [8, -47], [30, -39], [45, -23], [49, -7], [44, 0]]
+    .map(([x, y]) => [x * k, y * k * by]);
+  if (sil) c.fillStyle = SIL;
+  else {
+    const g = c.createLinearGradient(-20 * k, -48 * k, 10 * k, 4);
+    g.addColorStop(0, mixColor(coat, '#FFC27A', 0.35)); g.addColorStop(0.55, coat); g.addColorStop(1, mixColor(coat, PAL.bark, 0.32));
+    c.fillStyle = g;
+  }
+  c.beginPath(); smoothPath(c, mound); c.fill();
+  if (!sil) {
+    c.save();
+    c.beginPath(); smoothPath(c, mound); c.clip();
+    softEllipse(c, -24 * k, -28 * k * by, 24 * k, 17 * k, mixColor(coat, '#FFC27A', 0.55), 0.5);   // haunch, lit
+    softEllipse(c, -4 * k, -24 * k * by, 10 * k, 22 * k, mixColor(coat, PAL.bark, 0.4), 0.35);     // soft fold in front of the thigh
+    softEllipse(c, 38 * k, -14 * k * by, 13 * k, 11 * k, PAL.cream, 0.95);                          // chest under the chin
+    c.restore();
+  }
+  // tucked front paws
+  const sock = sil ? SIL : PAL.bark;
+  [[[22 * k, -9 * k], [45 * k, -7 * k], true], [[26 * k, -6 * k], [51 * k, -4 * k], false]].forEach(([a, b, far]) => {
+    if (sil) c.fillStyle = SIL;
+    else {
+      const g = c.createLinearGradient(a[0], 0, b[0], 0);
+      g.addColorStop(0, far ? mixColor(coat, PAL.bark, 0.28) : coat); g.addColorStop(0.45, far ? mixColor(coat, PAL.bark, 0.28) : coat);
+      g.addColorStop(0.75, sock); g.addColorStop(1, sock);
+      c.fillStyle = g;
+    }
+    c.beginPath(); limb(c, a[0], a[1], b[0], b[1], 9 * k, 7 * k); c.fill();
+  });
+  drawHead(c, R.head, coat, sil);
+  // the bushy tail wraps round the front; its cream tip tucks under the chin
+  const T = [[-46 * k, -24 * k], [-34 * k, 6 * k], [50 * k, -4 * k]], tw = P.tailW * 0.95 * k;
+  if (!sil) {                                   // soft occlusion where the tail lies against the body
+    c.save();
+    c.beginPath(); smoothPath(c, mound); c.clip();
+    c.globalAlpha = 0.07;
+    drawTail(c, T.map(([x, y]) => [x + 2 * k, y - 6 * k]), tw * 1.35, coat, true);
+    c.globalAlpha = 0.1;
+    drawTail(c, T.map(([x, y]) => [x + 2 * k, y - 4 * k]), tw * 1.12, coat, true);
+    c.restore();
+  }
+  drawTail(c, T, tw, mixColor(coat, '#FFB070', 0.12), sil, p.tailSway);
+  c.restore();
+}
+
+/* Paint a fox off-screen, add a gold rim light (silhouette minus itself shifted
+   away from the sun), a long soft shadow toward the front-right and a contact
+   shadow, then lay it into the picture. The silhouette is the colour
+   layer's own outline, shrunk to half and quarter size: scaled back up for
+   the rim and the shadow, its edges come out soft. Any creature can be
+   drawn this way: give its rig { p, box, paint(c, R, mode), shadowW? }. */
+function renderFox(c, R, L, o = {}) {
+  const p = R.p;
+  const sx = p.facing * p.scale * (1 + p.squash * 0.5), sy = p.scale * (1 - p.squash);
+  const x0 = p.x + sx * R.box[0], x1 = p.x + sx * R.box[2], pad = 18;
+  const bx = Math.min(x0, x1) - pad, bw = Math.abs(x1 - x0) + pad * 2;
+  const by = p.y + sy * R.box[1] - pad, bh = sy * (R.box[3] - R.box[1]) + pad * 2;
+  const paint = R.paint || (R.kind === 'curl' ? drawFoxCurled : drawFox);
+  const A = scratch('foxA', bw, bh), S = scratch('foxS', bw, bh, 0.5);
+  A.x.setTransform(A.k, 0, 0, A.k, -bx * A.k, -by * A.k);
+  paint(A.x, R, 'color');
+  S.x.drawImage(A.c, 0, 0, A.pw, A.ph, 0, 0, S.pw, S.ph);
+  S.x.globalCompositeOperation = 'source-in';
+  S.x.fillStyle = SIL;
+  S.x.fillRect(0, 0, S.pw, S.ph);
+  S.x.globalCompositeOperation = 'source-over';
+  const tint = o.tint !== undefined ? o.tint : L.tint;   // night: wash the coat in moonlight before the rim
+  if (tint) {
+    A.x.setTransform(1, 0, 0, 1, 0, 0);
+    A.x.globalCompositeOperation = 'source-atop';
+    A.x.fillStyle = tint; A.x.fillRect(0, 0, A.pw, A.ph);
+    A.x.globalCompositeOperation = 'source-over';
+  }
+  const lit = L.light * (o.rim === undefined ? 1 : o.rim);
+  if (lit > 0.02) {
+    const Rm = scratch('foxR', bw, bh, 0.5);
+    Rm.x.drawImage(S.c, 0, 0);
+    Rm.x.globalCompositeOperation = 'destination-out';
+    Rm.x.drawImage(S.c, 2.4 * p.scale * S.k, 1.9 * p.scale * S.k);
+    Rm.x.globalCompositeOperation = 'source-in';
+    Rm.x.fillStyle = mixColor(L.rim || L.glow, '#FFF1D0', 0.45);
+    Rm.x.fillRect(0, 0, Rm.pw, Rm.ph);
+    A.x.setTransform(1, 0, 0, 1, 0, 0);
+    A.x.globalCompositeOperation = 'source-atop';
+    A.x.globalAlpha = 0.9 * lit;
+    A.x.drawImage(Rm.c, 0, 0, Rm.pw, Rm.ph, 0, 0, Rm.pw * A.k / Rm.k, Rm.ph * A.k / Rm.k);
+    A.x.globalAlpha = 1;
+    A.x.globalCompositeOperation = 'source-over';
+  }
+  const gy = o.ground === undefined ? p.y : o.ground;
+  if (o.shadow !== false) {
+    const up = clamp((gy - p.y) / 160 + (p.lift || 0) / 50);
+    const Q = scratch('foxQ', bw, bh, up > 0.4 ? 0.12 : 0.25);
+    Q.x.drawImage(S.c, 0, 0, S.pw, S.ph, 0, 0, S.pw * Q.k / S.k, S.ph * Q.k / S.k);
+    c.save();
+    c.globalAlpha = 0.3 * (0.35 + 0.65 * L.light) * (1 - up * 0.5) * (o.shadowAlpha === undefined ? 1 : o.shadowAlpha);
+    c.transform(1, 0, -0.85, -0.26, 0.85 * gy, 1.26 * gy);
+    c.drawImage(Q.c, 0, 0, Q.pw, Q.ph, bx, by, Q.pw / Q.k, Q.ph / Q.k);
+    c.restore();
+    const sw = R.shadowW != null ? R.shadowW : (R.kind === 'curl' ? 54 * R.k : 40 * (1 + p.age * 0.4));
+    softEllipse(c, p.x + 6 * p.scale, gy + 2, sw * p.scale * (1 - up * 0.4),
+      9 * p.scale, L.shadow, 0.5 * (1 - up * 0.7) * (o.shadowAlpha === undefined ? 1 : o.shadowAlpha));
+  }
+  if (o.clip) { c.save(); c.beginPath(); o.clip(c); c.clip(); }
+  c.drawImage(A.c, 0, 0, A.pw, A.ph, bx, by, A.pw / A.k, A.ph / A.k);
+  if (o.clip) c.restore();
+  return { x: bx, y: by, w: bw, h: bh };
+}
+/* A leaf held by a fox ('headTop' = hat, 'mouth', 'nose', 'ear'), drawn with
+   the rig's own transforms so it moves exactly with the head. */
+function drawAttachedLeaf(c, R, where, o = {}) {
+  const p = R.p, h = R.head, m = h.m, col = o.color || PAL.maple, al = o.alpha === undefined ? 1 : o.alpha;
+  const wob = o.wobble || 0;
+  if (al <= 0) return;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  c.translate(h.x, h.y);
+  c.rotate(h.ang);
+  c.scale(h.s, h.s);
+  if (where === 'headTop') {
+    c.translate(-1, -18.5); c.rotate(-0.12 + wob); c.scale(1, 0.52);
+    drawMapleLeaf(c, 0, 0, 42, Math.PI, 0.25, col, al);
+  } else if (where === 'mouth') {
+    const sz = 30, r = 2.35 + wob, st = rot2([0, 0.46 * sz], r);
+    drawMapleLeaf(c, 13 + 13 * m - st[0], 6 - st[1], sz, r, 0.35, col, al);
+  } else if (where === 'nose') {
+    c.translate(10 + 14 * m, -6.5); c.rotate(-0.28 + wob); c.scale(1, 0.55);
+    drawMapleLeaf(c, 0, 0, 34, Math.PI * 0.92, 0.2, col, al);
+  } else if (where === 'ear') {
+    c.translate(-5, -16); c.rotate(-0.95 + wob);
+    drawMapleLeaf(c, 0, 0, 27, 0.2, 0.3, col, al);
+  }
+  c.restore();
+}
+
+/* Idle life shared by every standing fox (and friends). */
+function idle(t, seed = 1) {
+  return {
+    blink: blinkAt(t, seed),
+    earFlick: earFlickAt(t, seed) * (0.5 + 0.5 * MOTION),
+    breath: Math.sin(t * TAU * 0.33 + seed),
+    tailSway: Math.sin(t * TAU * 0.35 + seed) * 0.45 * MOTION
+  };
+}
+/* Put a fox's head centre at (tx, ty) by moving the whole fox. */
+function placeHead(pose, tx, ty) {
+  const R = foxRig(pose), h = toWorld(R, [R.head.x, R.head.y]);
+  return Object.assign({}, pose, { x: (pose.x || 0) + tx - h[0], y: (pose.y == null ? GROUND : pose.y) + ty - h[1] });
+}
+/* Find head offsets (headX, headY) that bring a fox's anchor onto a target
+   point. Solved once per key by a few correction steps, then remembered. */
+const _reach = new Map();
+function reach(key, pose, name, target) {
+  let r = _reach.get(key);
+  if (!r) {
+    r = { hx: pose.headX || 0, hy: pose.headY || 0 };
+    for (let i = 0; i < 10; i++) {
+      const a = anchor(foxRig(Object.assign({}, pose, { headX: r.hx, headY: r.hy })), name);
+      r.hx += (target[0] - a[0]) / (pose.scale * (pose.facing || 1));
+      r.hy += (target[1] - a[1]) / pose.scale;
+    }
+    _reach.set(key, r);
+  }
+  return r;
+}
+/* Fill the current path with a soft edge: two faint strokes, then the fill
+   (a cheap stand-in for a blur; w is the softness in local units). */
+function softFill(c, col, w) {
+  c.save();
+  c.lineJoin = 'round';
+  c.strokeStyle = rgba(col, 0.22); c.lineWidth = w * 2; c.stroke();
+  c.strokeStyle = rgba(col, 0.4); c.lineWidth = w; c.stroke();
+  c.restore();
+  c.fillStyle = col; c.fill();
+}
+/* Draw something in a fox's head space (facing right, skull centre at 0,0,
+   y down): hats, crowns, things held in the mouth. */
+function headSpace(c, R, fn) {
+  const p = R.p, h = R.head;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  c.translate(h.x, h.y);
+  c.rotate(h.ang);
+  c.scale(h.s, h.s);
+  fn(c, h);
+  c.restore();
+}
+/* A point on a standing fox's body -> world: a = along the back (+ toward
+   the head), dn = across (+ toward the belly), from the middle of the body. */
+function bodyPt(R, a, dn) { return toWorld(R, R.B(R.mid, a, dn)); }
+
+/* --- 3f. Sound core ----------------------------------------------------
+   Gentle Web Audio sounds, OFF until the reader presses "Sound".
+   Piano-like notes are a few sine partials with a quick attack and a
+   long fade; rustles and splashes are seeded noise through filters.
+   Each story adds its own effects to sound.fx (section 6).
+   ----------------------------------------------------------------------- */
+const NOTE = { C4: 261.63, D4: 293.66, E4: 329.63, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25,
+  G5: 783.99, A5: 880, C6: 1046.5, D6: 1174.66, E6: 1318.5 };
+const sound = {
+  on: false, ac: null, out: null, room: null, noiseBuf: null, fx: {},
+  toggle() {
+    this.on = !this.on;
+    if (this.on && !this.ensure()) this.on = false;
+    return this.on;
+  },
+  ensure() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!this.ac) {
+      const ac = this.ac = new AC();
+      const comp = ac.createDynamicsCompressor();
+      this.out = ac.createGain();
+      this.out.gain.value = 0.55;
+      this.out.connect(comp);
+      comp.connect(ac.destination);
+      // a small "room": a soft filtered echo
+      const d = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter();
+      d.delayTime.value = 0.19; fb.gain.value = 0.28; lp.type = 'lowpass'; lp.frequency.value = 2200;
+      this.room = ac.createGain();
+      this.room.gain.value = 0.35;
+      this.room.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(this.out);
+      const len = Math.floor(ac.sampleRate * 1.5), buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0), rng = mulberry32(2024);
+      for (let i = 0; i < len; i++) data[i] = rng() * 2 - 1;
+      this.noiseBuf = buf;                   // (not this.noise: that is the method below)
+    }
+    if (this.ac.state === 'suspended') this.ac.resume();
+    return true;
+  },
+  note(freq, at = 0, vel = 0.3, dur = 1.6) {
+    const ac = this.ac, t0 = ac.currentTime + at;
+    const g = ac.createGain(), lp = ac.createBiquadFilter();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vel, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(freq * 6, t0);
+    lp.frequency.exponentialRampToValueAtTime(freq * 1.5, t0 + dur);
+    g.connect(lp); lp.connect(this.out); lp.connect(this.room);
+    [[1, 1], [2, 0.32], [3, 0.12], [4.01, 0.05]].forEach(([h, a]) => {
+      const o = ac.createOscillator(), og = ac.createGain();
+      o.type = 'sine'; o.frequency.value = freq * h; og.gain.value = a;
+      o.connect(og); og.connect(g);
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    });
+  },
+  rustle(at = 0, vel = 0.22, dur = 0.5, seed = 1) {
+    const ac = this.ac, t0 = ac.currentTime + at;
+    const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = this.noiseBuf;
+    bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.7;
+    hp.type = 'highpass'; hp.frequency.value = 700;
+    g.gain.setValueAtTime(0.0001, t0);
+    const rng = mulberry32(seed);
+    for (let i = 0; i < 7; i++) {                  // a crackly envelope of little bursts
+      const tt = t0 + (i / 7) * dur;
+      g.gain.linearRampToValueAtTime(vel * (0.3 + rng() * 0.7) * (1 - i / 8), tt + 0.02);
+      g.gain.linearRampToValueAtTime(vel * 0.12, tt + dur / 7);
+    }
+    g.gain.linearRampToValueAtTime(0.0001, t0 + dur + 0.05);
+    src.connect(bp); bp.connect(hp); hp.connect(g); g.connect(this.out);
+    src.start(t0, (seed * 0.137) % 0.8, dur + 0.1);
+  },
+  /* Filtered noise: a splash, a patter, a whoosh, a rumble. */
+  noise(at = 0, o = {}) {
+    const ac = this.ac, t0 = ac.currentTime + at, dur = o.dur || 0.4, vel = o.vel || 0.2;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = this.noiseBuf;
+    f.type = o.type || 'bandpass'; f.Q.value = o.q || 0.8;
+    f.frequency.setValueAtTime(o.f0 || 1200, t0);
+    if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vel, t0 + (o.attack || 0.01));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f); f.connect(g); g.connect(this.out);
+    if (o.room) g.connect(this.room);
+    src.start(t0, ((o.seed || 1) * 0.137) % 0.8, dur + 0.1);
+  },
+  /* A sliding tone: hoots, chirps, boings. */
+  glide(f0, f1, at = 0, vel = 0.2, dur = 0.3, type = 'sine') {
+    const ac = this.ac, t0 = ac.currentTime + at;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t0);
+    o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vel, t0 + Math.min(0.04, dur / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(this.out); g.connect(this.room);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  play(name, arg) {
+    if (!this.on || !this.ac) return;
+    const fx = this.fx[name];
+    if (!fx) return;
+    try { fx.call(this, arg || 0); } catch (e) { console.warn('sound ' + name + ': ' + e.message); }   // a sound can never stop the picture
+  }
+};
+Object.assign(sound.fx, {
+  choice() { this.note(NOTE.C5, 0, 0.28); this.note(NOTE.G5, 0.09, 0.2); },
+  chime() { [NOTE.G4, NOTE.C5, NOTE.E5].forEach((f, i) => this.note(f, i * 0.16, 0.22, 2)); },
+  ding() { this.note(NOTE.A5, 0, 0.18, 1.2); },
+  hop() { this.note(NOTE.G4, 0, 0.16, 0.5); this.note(NOTE.C5, 0.07, 0.14, 0.6); },
+  tap(i) { this.note([NOTE.C5, NOTE.D5, NOTE.E5, NOTE.G5, NOTE.A5, NOTE.C6][i % 6], 0, 0.2, 0.7); },
+  rustle() { this.rustle(0, 0.2, 0.45, 3); },
+  bigRustle() { this.rustle(0, 0.38, 0.9, 7); this.rustle(0.15, 0.22, 0.7, 9); }
+});
+
+/* =====================================================================
+   4. THE WORLD                         [STORY: Moss and the Missing Croak]
+   ---------------------------------------------------------------------
+   One lily pond from morning to moonlight: the open water, a mossy bank
+   and a hollow log. Backgrounds are painted ONCE into a cached canvas and
+   copied whole every frame, which keeps Chrome fast when it draws in
+   software. Caches are keyed by sky[0]: every look has its own.
+   ===================================================================== */
+const POND_HUES = ['#5E9A50', '#7DB35A', '#4C8648', '#93C063', '#6BA656'];
+const LOOKS = {
+  morning: { sky: ['#8CC9E0', '#BFE3E4', '#F6EFC6', '#FFE9B4'], sun: [1240, 200], sunCore: '#FFFEF2', glow: '#FFE8A8',
+    far: '#8DB99A', mid: '#3F7D55', haze: '#E6F2D6', ground: ['#A9CB78', '#7FAE58', '#578A45', '#34602F'],
+    water: ['#CBE8D8', '#7CC3BD', '#3F8F98', '#1F5F70'], light: 0.8, shadow: '#12302E', hues: POND_HUES, bark: '#4E3E2C', vignette: '#0C2422', dim: 0 },
+  noon: { sky: ['#6FBCE6', '#A9DCEC', '#DDF2E2', '#F6F6D2'], sun: [380, 150], sunCore: '#FFFFFF', glow: '#FFF2B8',
+    far: '#86BC98', mid: '#357A50', haze: '#DDF2E0', ground: ['#A6D072', '#79B352', '#4E8D42', '#2F622E'],
+    water: ['#BDE8E4', '#62BCC6', '#2D86A0', '#165A78'], light: 0.8, shadow: '#0F2C38', hues: POND_HUES, bark: '#4E3E2C', vignette: '#0A2230', dim: 0 },
+  gold: { sky: ['#7FA9C4', '#E8C99A', '#FFC777', '#FFDF9A'], sun: [300, 300], sunCore: '#FFF8DC', glow: '#FFCB70',
+    far: '#A9A56E', mid: '#5E7A3C', haze: '#F6DDA0', ground: ['#C9BE62', '#98A048', '#667C36', '#3C5426'],
+    water: ['#FBE0A0', '#C8B878', '#6E927C', '#355E5E'], light: 0.85, shadow: '#2A2A1A', hues: ['#8A9E44', '#A8B04C', '#6E8C3E', '#C2B250'], bark: '#54402A', vignette: '#1E1C0C', dim: 0.08 },
+  night: { sky: ['#141E4C', '#26376F', '#46609A', '#7C92B8'], sun: [1180, 170], sunCore: '#FFFBE4', glow: '#CFE0FF',
+    far: '#3C5480', mid: '#1F3E50', haze: '#6E8AB4', ground: ['#4C7468', '#355C50', '#23443E', '#142C2C'],
+    water: ['#8CA4CC', '#46669A', '#263F70', '#121F44'], light: 0.6, shadow: '#070C22', hues: ['#2F5E52', '#3C6E58', '#28504A', '#4A7A5E'], bark: '#2A2A34', vignette: '#050818', dim: 0.38, moon: true,
+    rim: '#CFE0FF', tint: 'rgba(38,56,130,0.2)' }
+};
+const HORIZON = 430;
+const GROUND = 770;                            // a pose with no y stands here
+const HERO = 4.6;                              // Moss's drawing scale
+const HOMEPAD = [560, 775];                    // where Moss wakes up
+const STEPS = [[190, 790], [520, 735], [850, 790], [1190, 740]];   // hop: the pads across the pond
+const FLIPS = [[850, 640], [1190, 725], [880, 830]];                // pads: the ones to flip
+const LOG = { x: 1080, y: 640, rx: 92, ry: 128 };                  // the log's open end
+const STAGE = [800, 742];                      // the concert: Moss's pad
+const DRUMS = [[440, 800], [655, 842], [945, 842], [1160, 800]];
+const NOTES_AT = [[760, 420], [960, 560], [1130, 400], [1270, 590]];
+
+/* --- 4a. Painting (all of it runs once, into caches) ------------------ */
+function paintSky(x, L) {
+  const g = x.createLinearGradient(0, 0, 0, HORIZON + 20);
+  g.addColorStop(0, L.sky[0]); g.addColorStop(0.45, L.sky[1]); g.addColorStop(0.82, L.sky[2]); g.addColorStop(1, L.sky[3]);
+  x.fillStyle = g; x.fillRect(0, 0, W, HORIZON + 20);
+  if (L.moon) {
+    softEllipse(x, L.sun[0], L.sun[1], 420, 420, L.glow, 0.4);
+    x.fillStyle = L.sunCore; x.beginPath(); x.arc(L.sun[0], L.sun[1], 78, 0, TAU); x.fill();
+    [[-24, -18, 17], [22, 12, 22], [-14, 32, 11], [30, -30, 9]].forEach(([a, b, r]) => softEllipse(x, L.sun[0] + a, L.sun[1] + b, r, r, '#C9C6B4', 0.7));
+  } else {
+    softEllipse(x, L.sun[0], L.sun[1], 700, 480, L.glow, 0.55);
+    softEllipse(x, L.sun[0], L.sun[1], 130, 130, L.sunCore, 0.95);
+  }
+  const r = mulberry32(21);
+  for (let i = 0; i < 4; i++) {
+    const cx = 160 + i * 400 + r() * 120, cy = 80 + r() * 130;
+    for (let b = 0; b < 7; b++) softEllipse(x, cx + (r() - 0.5) * 240, cy + (r() - 0.5) * 36, 80 + r() * 70, 28 + r() * 20, L.moon ? '#8FA6D0' : '#FFFFF6', L.moon ? 0.12 : 0.32);
+  }
+}
+/* The far shore: soft hills and a line of round trees (painted small = soft). */
+function farShore(L) {
+  return lowres(W, H, 0.4, y => {
+    y.fillStyle = mixColor(L.far, L.haze, 0.5);
+    y.beginPath(); y.moveTo(0, HORIZON + 6);
+    for (let X = 0; X <= W; X += 20) y.lineTo(X, HORIZON - 70 - 34 * Math.sin(X / 240 + 1) - 16 * Math.sin(X / 95));
+    y.lineTo(W, HORIZON + 6); y.closePath(); y.fill();
+    for (let i = 0; i < 13; i++) {
+      const r = mulberry32(300 + i);
+      paintTree(y, L, r, -20 + i * 135 + r() * 60, HORIZON + 4, lerp(130, 230, r()), lerp(55, 85, r()), L.far, 0.4, 1);
+    }
+    y.fillStyle = mixColor(L.mid, L.haze, 0.35);
+    y.beginPath(); y.moveTo(0, HORIZON + 8);
+    for (let X = 0; X <= W; X += 16) y.lineTo(X, HORIZON - 12 - 8 * Math.sin(X / 60) - 5 * Math.sin(X / 23));
+    y.lineTo(W, HORIZON + 8); y.closePath(); y.fill();
+  });
+}
+function paintWater(x, L, shore) {
+  const g = x.createLinearGradient(0, HORIZON, 0, H);
+  g.addColorStop(0, L.water[0]); g.addColorStop(0.2, L.water[1]); g.addColorStop(0.6, L.water[2]); g.addColorStop(1, L.water[3]);
+  x.fillStyle = g; x.fillRect(0, HORIZON + 4, W, H);
+  x.save();                                       // the shore, upside down in the water
+  x.beginPath(); x.rect(0, HORIZON + 4, W, H); x.clip();
+  x.globalAlpha = 0.32; x.translate(0, 2 * HORIZON + 8); x.scale(1, -1); x.drawImage(shore, 0, 0, W, H);
+  x.restore();
+  for (let i = 0; i < 16; i++) {                  // sunlight or moonlight lying on the water
+    const k = i / 15;
+    softEllipse(x, L.sun[0] + Math.sin(i * 2.3) * 24, HORIZON + 14 + k * 420, 60 + k * 130 + (i % 3) * 26, 5 + k * 9, L.sunCore, 0.55 * (1 - k * 0.65));
+  }
+  const r = mulberry32(77);
+  for (let i = 0; i < 90; i++) {                  // still ripples, longer toward the front
+    const d = Math.pow(r(), 0.8), y = HORIZON + 12 + d * 460;
+    softEllipse(x, r() * W, y, 40 + d * 150, 2 + d * 4, i % 3 ? L.water[0] : L.water[3], 0.28);
+  }
+}
+/* A lily pad seen from low down: a flat leaf with a notch and pale veins. */
+function drawPad(c, x, y, rx, L, o = {}) {
+  const ry = rx * 0.3, d = L.dim, rim = mixColor(o.rim || '#3E7F43', L.shadow, d), top = mixColor(o.col || '#6DB457', L.shadow, d);
+  const n = o.notch === undefined ? 2.5 : o.notch;
+  c.save(); c.translate(x, y);
+  if (o.shade !== false) { c.fillStyle = rgba(L.shadow, 0.3); c.beginPath(); c.ellipse(8, 11, rx * 1.03, ry * 1.05, 0, 0, TAU); c.fill(); }
+  const leaf = (dy, col, k) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, dy); c.ellipse(0, dy, rx * k, ry * k, 0, n + 0.13, n + TAU - 0.13); c.closePath(); c.fill(); };
+  leaf(5, rim, 1); leaf(0, top, 1); leaf(-1, mixColor(top, '#D8EE9A', 0.16 * (1 - d)), 0.86);
+  c.strokeStyle = rgba(mixColor('#D6EDA0', L.shadow, d), 0.5); c.lineWidth = Math.max(1.5, rx * 0.014); c.lineCap = 'round';
+  c.beginPath();
+  for (let i = 1; i < 9; i++) { const a = n + i / 9 * TAU; c.moveTo(Math.cos(a) * rx * 0.1, Math.sin(a) * ry * 0.1); c.lineTo(Math.cos(a) * rx * 0.8, Math.sin(a) * ry * 0.8); }
+  c.stroke();
+  c.restore();
+}
+function drawLily(c, x, y, s, L, col = '#F7A8C4') {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  const d = L.dim;
+  for (const [n, w, len, mix] of [[7, 7, 27, 0], [5, 6, 20, 0.35]]) {
+    c.fillStyle = mixColor(mixColor(col, '#FFFFFF', mix), L.shadow, d);
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI + (i + 0.5) / n * Math.PI;
+      c.save(); c.rotate(a + Math.PI / 2); c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(-w, -len * 0.55, 0, -len); c.quadraticCurveTo(w, -len * 0.55, 0, 2); c.fill(); c.restore();
+    }
+  }
+  c.fillStyle = mixColor('#FFD65C', L.shadow, d * 0.6); c.beginPath(); c.ellipse(0, -5, 6, 4, 0, 0, TAU); c.fill();
+  c.restore();
+}
+/* A clump of reeds with cattails. */
+function paintReeds(x, L, cx, base, n, h, spread, seed, dark = 0) {
+  const r = mulberry32(seed);
+  softEllipse(x, cx, base, spread * 0.75, 20, L.water[3], 0.7);      // the dark water they stand in
+  for (let i = 0; i < n; i++) {
+    const by = base + (hash(i, seed) - 0.5) * 34;
+    const bx = cx + (r() - 0.5) * spread, hh = h * (0.55 + r() * 0.45), lean = (r() - 0.5) * hh * 0.35 + (bx - cx) * 0.15, w = 5 + r() * 7;
+    const col = mixColor(mixColor(L.hues[i % L.hues.length], L.mid, 0.4), L.shadow, dark + r() * 0.2);
+    if (i % 4 === 0) {
+      x.strokeStyle = col; x.lineWidth = 4; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(bx, by - hh * 0.6, bx + lean * 0.6, by - hh); x.stroke();
+      x.save(); x.translate(bx + lean * 0.6, by - hh); x.rotate(lean / hh * 0.8);
+      x.fillStyle = mixColor('#7A4A2A', L.shadow, L.dim + dark * 0.6); x.beginPath(); x.ellipse(0, 0, 9, 32, 0, 0, TAU); x.fill();
+      x.fillRect(-1.5, -48, 3, 20); x.restore();
+    } else {
+      x.fillStyle = col; x.beginPath(); x.moveTo(bx - w / 2, by);
+      x.quadraticCurveTo(bx - w / 2, by - hh * 0.6, bx + lean, by - hh); x.quadraticCurveTo(bx + w / 2 + 2, by - hh * 0.55, bx + w / 2, by); x.closePath(); x.fill();
+    }
+  }
+  for (let i = 0; i < 7; i++) softEllipse(x, cx + (hash(i, seed + 1) - 0.5) * spread, base + (hash(i, seed + 2) - 0.3) * 30, 50, 4, L.water[0], 0.4);
+}
+function grassTuft(x, gx, gy, h, col, r) {
+  x.strokeStyle = col; x.lineCap = 'round'; x.lineWidth = Math.max(1.5, h / 9);
+  for (let k = 0; k < 4; k++) {
+    const lean = (r() - 0.5) * h * 0.8;
+    x.beginPath(); x.moveTo(gx + (k - 1.5) * h * 0.12, gy); x.quadraticCurveTo(gx + lean * 0.3, gy - h * 0.6, gx + lean, gy - h); x.stroke();
+  }
+}
+/* The mossy bank: solid ground along the bottom, rising to `topAt(X)`. */
+function paintBank(x, L, topAt, x0 = 0, seed = 9) {
+  const g = x.createLinearGradient(0, 600, 0, H);
+  g.addColorStop(0, L.ground[0]); g.addColorStop(0.3, L.ground[1]); g.addColorStop(0.7, L.ground[2]); g.addColorStop(1, L.ground[3]);
+  const edge = dy => { x.beginPath(); x.moveTo(x0, H); for (let X = x0; X <= W + 10; X += 14) x.lineTo(X, topAt(X) + dy); x.lineTo(W + 10, H); x.closePath(); x.fill(); };
+  x.fillStyle = rgba(L.shadow, 0.35); x.save(); x.translate(-10, 0); edge(-9); x.restore();
+  x.fillStyle = g; edge(0);
+  const r = mulberry32(seed);
+  for (let i = 0; i < 46; i++) {
+    const X = x0 + r() * (W - x0), Y = topAt(X) + 22 + r() * (H - topAt(X));
+    softEllipse(x, X, Y, 50 + r() * 90, 8 + r() * 12, L.hues[i % L.hues.length], 0.4);
+  }
+  for (let i = 0; i < 90; i++) {
+    const X = x0 + r() * (W - x0), Y = topAt(X) + 5 + Math.pow(r(), 1.3) * (H - topAt(X));
+    grassTuft(x, X, Y, 12 + (Y - 600) / 14, rgba(mixColor(L.hues[i % L.hues.length], L.ground[i % 3], 0.3), 0.8), r);
+  }
+}
+/* Soft dark reeds close to the eye, in the corners. */
+function paintNear(x, L) {
+  x.drawImage(lowres(W, H, 0.2, y => {
+    paintReeds(y, L, 25, H + 40, 14, 420, 190, 51, 0.5);
+    paintReeds(y, L, W - 20, H + 40, 14, 380, 190, 52, 0.5);
+  }), 0, 0, W, H);
+}
+const place = (name, L, paint) => cached(name + ':' + L.sky[0], W, H, x => {
+  paintSky(x, L);
+  const shore = farShore(L);
+  x.drawImage(shore, 0, 0, W, H);
+  softEllipse(x, 800, HORIZON - 4, 950, 50, L.haze, 0.5);
+  paintWater(x, L, shore);
+  [[150, 500, 40], [420, 478, 26], [700, 520, 46], [1010, 486, 30], [1330, 512, 42], [1500, 474, 24], [560, 470, 20]].forEach(([a, b, s], i) => {
+    drawPad(x, a, b, s, L, { notch: i * 1.7 }); if (i % 3 === 0) drawLily(x, a + 6, b - 3, s / 60, L);
+  });
+  paint(x);
+  bakeGrade(x, L, 0.5);
+});
+const pondBG = L => place('pond', L, x => {
+  paintReeds(x, L, 90, 640, 18, 330, 260, 31); paintReeds(x, L, 1500, 650, 20, 340, 280, 32);
+  drawPad(x, 250, 640, 80, L, { notch: 4 }); drawLily(x, 262, 634, 1.4, L);
+  drawPad(x, 1370, 800, 120, L, { notch: 3.4 }); drawLily(x, 1330, 790, 1.9, L, '#FFF0F4');
+  paintNear(x, L);
+});
+const flipBG = L => place('flip', L, x => {
+  paintReeds(x, L, 90, 640, 18, 330, 260, 31); paintReeds(x, L, 1520, 620, 16, 320, 240, 33);
+  drawPad(x, 300, 610, 70, L, { notch: 4 }); drawLily(x, 310, 604, 1.3, L);
+  paintNear(x, L);
+});
+const stageBG = L => place('stage', L, x => {
+  paintReeds(x, L, 70, 620, 18, 320, 240, 34); paintReeds(x, L, 1540, 620, 18, 330, 240, 35);
+  paintNear(x, L);
+});
+const farBankTop = X => 690 - 60 * smooth(X, 1290, 1500) + 200 * (1 - smooth(X, 1290, 1390)) + 5 * Math.sin(X / 30);
+const crossBG = L => place('cross', L, x => {
+  paintReeds(x, L, 60, 640, 16, 330, 220, 36);
+  paintReeds(x, L, 1370, 660, 22, 330, 190, 37);
+  paintBank(x, L, farBankTop, 1290, 12);
+  paintLog(x, L, 1510, 580, 0.52);
+  paintNear(x, L);
+});
+const bankTop = X => 690 + 14 * Math.sin(X / 170) + 6 * Math.sin(X / 47);
+const bankBG = L => place('bank', L, x => {
+  paintReeds(x, L, 150, 720, 18, 380, 260, 38); paintReeds(x, L, 1430, 720, 22, 400, 300, 39);
+  paintBank(x, L, bankTop, 0, 13);
+  [[300, 745, 1], [1290, 760, 1.2], [1360, 775, 0.8]].forEach(([a, b, s]) => paintMushroom(x, a, b, s, L));
+});
+const reedBG = L => place('reeds', L, x => {
+  paintReeds(x, L, 120, 690, 26, 420, 330, 40); paintReeds(x, L, 1420, 690, 34, 470, 420, 41);
+  drawPad(x, 250, 720, 90, L, { notch: 4 }); drawLily(x, 262, 712, 1.6, L);
+  drawPad(x, 1080, 800, 130, L, { notch: 3.3 }); drawLily(x, 1100, 790, 2, L, '#FFF0F4');
+  paintNear(x, L);
+});
+const logBG = L => place('log', L, x => {
+  paintReeds(x, L, 110, 720, 18, 380, 240, 42); paintReeds(x, L, 960, 700, 10, 300, 200, 43);
+  paintBank(x, L, bankTop, 0, 14);
+  paintLog(x, L, LOG.x, LOG.y, 1);
+  [[930, 800, 1.1], [985, 815, 0.8], [230, 760, 1]].forEach(([a, b, s]) => paintMushroom(x, a, b, s, L));
+});
+function paintMushroom(x, mx, my, s, L) {
+  x.save(); x.translate(mx, my); x.scale(s, s);
+  x.fillStyle = mixColor('#F6EAD2', L.shadow, L.dim); x.beginPath(); x.ellipse(0, -14, 9, 18, 0, 0, TAU); x.fill();
+  x.fillStyle = mixColor('#E0633F', L.shadow, L.dim); x.beginPath(); x.ellipse(0, -28, 28, 20, 0, Math.PI, 0); x.closePath(); x.fill();
+  x.fillStyle = mixColor('#FFF4E2', L.shadow, L.dim); [[-12, -34, 4], [4, -40, 5], [15, -33, 3]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); });
+  x.restore();
+}
+/* The hollow log: its open end faces us at (lx, ly), the trunk runs off to the right. */
+function paintLog(x, L, lx, ly, s) {
+  const { rx, ry } = LOG, d = L.dim, r = mulberry32(61);
+  x.save(); x.translate(lx, ly); x.scale(s, s);
+  softEllipse(x, 260, ry + 6, 420, 40, L.shadow, 0.5);
+  const g = x.createLinearGradient(0, -ry, 0, ry);
+  g.addColorStop(0, mixColor('#9A7650', L.shadow, d)); g.addColorStop(0.5, mixColor('#76573A', L.shadow, d)); g.addColorStop(1, mixColor('#3E2C1E', L.shadow, d));
+  x.fillStyle = g; x.beginPath(); x.moveTo(0, -ry); x.lineTo(620, -ry * 0.9); x.lineTo(620, ry * 0.95); x.lineTo(0, ry); x.closePath(); x.fill();
+  x.strokeStyle = rgba(mixColor('#2E2016', L.shadow, d), 0.45); x.lineCap = 'round';
+  for (let i = 0; i < 22; i++) {
+    const y = (r() * 1.8 - 0.9) * ry, X = 60 + r() * 420, len = 40 + r() * 130;
+    x.lineWidth = 2 + r() * 4; x.beginPath(); x.moveTo(X, y); x.quadraticCurveTo(X + len / 2, y + (r() - 0.5) * 14, X + len, y + 3); x.stroke();
+  }
+  for (let i = 0; i < 26; i++) softEllipse(x, 20 + r() * 560, -ry * 0.92 + r() * 26, 34 + r() * 36, 14 + r() * 12, L.hues[i % L.hues.length], 0.75);   // moss
+  x.fillStyle = mixColor('#C79E6C', L.shadow, d); x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, TAU); x.fill();
+  x.strokeStyle = rgba(mixColor('#7E5A38', L.shadow, d), 0.7); x.lineWidth = 3; x.beginPath(); x.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, TAU); x.stroke();
+  x.fillStyle = mixColor('#1C120C', L.shadow, d); x.beginPath(); x.ellipse(5, 3, rx * 0.74, ry * 0.76, 0, 0, TAU); x.fill();
+  softEllipse(x, 30, 30, 50, 60, '#6A4A30', 0.3);
+  x.restore();
+}
+
+/* --- 4b. Things that move (drawn every frame, so keep them small) ----- */
+function drawGlints(c, t, L, n = 26) {
+  c.save(); c.fillStyle = L.moon ? '#DDE8FF' : '#FFFFFF';
+  for (let i = 0; i < n; i++) {
+    const d = hash(i, 11), a = Math.max(0, Math.sin(t * (0.7 + hash(i, 12)) + i * 2.1));
+    if (a < 0.1) continue;
+    c.globalAlpha = a * 0.5;
+    c.beginPath(); c.ellipse(hash(i, 13) * W + Math.sin(t * 0.4 + i) * 14 * MOTION, HORIZON + 24 + d * 250, 8 + d * 26, 1 + d * 1.4, 0, 0, TAU); c.fill();
+  }
+  c.restore();
+}
+/* Rings spreading on the water (dt = seconds since the plop). */
+function drawRipple(c, x, y, dt, size = 1, dur = 1.6) {
+  if (dt < 0 || dt > dur) return;
+  c.save(); c.strokeStyle = '#F2FFFA';
+  for (let j = 0; j < 3; j++) {
+    const k = seg(dt, j * 0.18, dur);
+    if (k <= 0 || k >= 1) continue;
+    const r = (70 + 170 * ease.out(k)) * size;
+    c.globalAlpha = 0.6 * (1 - k); c.lineWidth = 4 * (1 - k) + 1;
+    c.beginPath(); c.ellipse(x, y, r, r * 0.3, 0, 0, TAU); c.stroke();
+  }
+  c.restore();
+}
+function drawSplash(c, x, y, dt, s = 1, seed = 1, n = 9, col = '#E4F8F6') {
+  if (dt < 0 || dt > 0.7) return;
+  c.save(); c.fillStyle = col; c.globalAlpha = 1 - dt / 0.7;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (hash(i, seed) - 0.5) * 2.2, v = (190 + hash(i, seed + 1) * 170) * s;
+    c.beginPath(); c.arc(x + Math.cos(a) * v * dt, y + Math.sin(a) * v * dt + 600 * dt * dt * s, (4 + hash(i, seed + 2) * 4) * s, 0, TAU); c.fill();
+  }
+  c.restore();
+}
+function drawBubble(c, x, y, r, a = 1) {
+  c.save(); c.globalAlpha = a; c.translate(x, y);
+  c.fillStyle = 'rgba(210,245,255,0.35)'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = Math.max(1.5, r * 0.07); c.stroke();
+  c.fillStyle = '#FFFFFF'; c.beginPath(); c.ellipse(-r * 0.38, -r * 0.4, r * 0.2, r * 0.12, -0.7, 0, TAU); c.fill();
+  c.restore();
+}
+function drawSparkle(c, x, y, dt, col = '#FFF4C8', size = 1) {
+  if (dt < 0 || dt > 0.8) return;
+  const k = dt / 0.8, r = (14 + 40 * ease.out(k)) * size;
+  c.save(); c.globalAlpha = 1 - k; c.fillStyle = col;
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.3; c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 5 * size * (1 - k * 0.6), 0, TAU); c.fill(); }
+  c.restore();
+}
+function drawHeart(c, x, y, dt, size = 1) {
+  if (dt < 0 || dt > 2) return;
+  const k = dt / 2, s = size * 1.7 * (0.6 + 0.4 * ease.out(seg(dt, 0, 0.3)));
+  c.save(); c.globalAlpha = 1 - k * k; c.translate(x + Math.sin(dt * 4) * 8, y - dt * 70); c.scale(s, s);
+  c.fillStyle = '#FF7F9C'; c.beginPath(); c.moveTo(0, 8); c.bezierCurveTo(-16, -2, -10, -16, 0, -8); c.bezierCurveTo(10, -16, 16, -2, 0, 8); c.fill();
+  c.restore();
+}
+/* Sound rings from a mouth: ((( a croak ))). dir 0 = all the way round. */
+function drawCallRings(c, x, y, dt, dir = 1, size = 1, col = '#FFF4DC') {
+  if (dt < 0 || dt > 1.2) return;
+  c.save(); c.strokeStyle = col; c.lineCap = 'round';
+  for (let j = 0; j < 3; j++) {
+    const k = seg(dt, j * 0.14, 0.8 + j * 0.14);
+    if (k <= 0 || k >= 1) continue;
+    const r = (30 + 90 * ease.out(k)) * size;
+    c.globalAlpha = 0.8 * (1 - k); c.lineWidth = 6 * Math.sqrt(size) * (1 - k * 0.5);
+    c.beginPath();
+    if (dir === 0) c.arc(x, y, r, 0, TAU); else c.arc(x, y, r, dir > 0 ? -0.65 : Math.PI - 0.65, dir > 0 ? 0.65 : Math.PI + 0.65);
+    c.stroke();
+  }
+  c.restore();
+}
+/* A sound written in the air: pops in, holds, floats off. */
+function drawWord(c, txt, x, y, dt, dur, size, col = '#FFF4DC', o = {}) {
+  if (dt < 0 || dt > dur) return;
+  const k = dt / dur, s = ease.outBack(seg(dt, 0, 0.22));
+  if (s <= 0) return;
+  c.save(); c.globalAlpha = 1 - smooth(k, 0.7, 1);
+  c.translate(x + (o.dx || 0) * k, y + (o.dy === undefined ? -30 : o.dy) * k); c.rotate((o.rot || 0) + 0.02 * Math.sin(dt * 18)); c.scale(s, s);
+  c.font = 'bold ' + size + 'px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.lineWidth = size * 0.2; c.strokeStyle = '#1D3A34'; c.strokeText(txt, 0, 0);
+  c.fillStyle = col; c.fillText(txt, 0, 0);
+  c.restore();
+}
+function drawFireflies(c, t, n = 14, a = 1) {
+  for (let i = 0; i < n; i++) {
+    const x = hash(i, 71) * W + Math.sin(t * (0.3 + hash(i, 72) * 0.4) + i) * 60 * MOTION, y = 300 + hash(i, 73) * 330 + Math.cos(t * 0.5 + i * 2) * 30 * MOTION;
+    const g = 0.35 + 0.65 * Math.max(0, Math.sin(t * 1.4 + i * 1.9));
+    drawGlow(c, x, y, 26, '#FFE27A', g * 0.8 * a);
+    c.save(); c.globalAlpha = g * a; c.fillStyle = '#FFFBD0'; c.beginPath(); c.arc(x, y, 3.2, 0, TAU); c.fill(); c.restore();
+  }
+}
+/* Standard finishing layers: drifting motes, then the cached overlay. */
+function finishFrame(c, t, L, o = {}) {
+  drawMotes(c, t, L, o.motes || 30, L.moon ? '#CFE0FF' : '#FFF6CC');
+  drawOverlay(c, L);
+}
+
+/* --- 4c. Moss the frog --------------------------------------------------
+   One connected silhouette of soft flat fills, no outlines, drawn through
+   renderFox() (section 3), which adds the rim light and shadows for any
+   rig shaped { p, box, paint(c, R, mode), shadowW }.
+   Local units: facing right, origin on the ground under the body, y up is
+   negative. The other frogs are the same rig in other colours and sizes.
+   ----------------------------------------------------------------------- */
+const FROG_COLORS = {
+  moss: { body: '#6CBB4A', dark: '#4A9440', far: '#569F43', belly: '#F0F2BE', sac: '#F8F3C4', spot: '#4F9C42', cheek: '#F59A86' },
+  boom: { body: '#8A8F4A', dark: '#64693A', far: '#73783F', belly: '#EFE3B4', sac: '#F6E2A6', spot: '#686D38', cheek: '#D9906A' },
+  dill: { body: '#F2955A', dark: '#CF6E3E', far: '#DD8049', belly: '#FFEBC8', sac: '#FFE2B8', spot: '#D8743F', cheek: '#E8605A' }
+};
+const FROG_POSE = {
+  x: 0, y: null, scale: HERO, facing: 1, squash: 0, who: 'moss',
+  lift: 0,            // height off the ground (local units)
+  stretch: 0,         // 0 sitting .. 1 legs flung out in mid-leap
+  tilt: 0,            // turns the body: - nose up, + nose down
+  crouch: 0, puff: 0, // throat sac: 0 flat .. 1 round .. 1.8 enormous
+  mouth: 0, eyes: 'open', look: 0, lookY: 0, blink: 0, breath: 0,
+  knock: 0            // near hand raised to knock or wave
+};
+const FROG_PIVOT = [-10, -12];
+function frogRig(pose) {
+  const p = Object.assign({}, FROG_POSE, pose);
+  if (p.y == null) p.y = GROUND;
+  const st = clamp(p.stretch), a = -p.lift, L2 = (u, v) => [lerp(u[0], v[0], st), lerp(u[1], v[1], st) + a], dy = p.crouch * 4;
+  const hind = [L2([-13, -10 + dy], [-14, -11]), L2([1, -14 + dy], [-29, -9]), L2([-13, -4], [-40, -1]), L2([5, -2], [-54, 5])];
+  const kn = p.knock;
+  const arm = [L2([12, -15 + dy], [14, -14]), L2([lerp(17, 25, kn), lerp(-8, -18, kn)], [25, -10]), L2([lerp(17, 36, kn), lerp(-2, -24, kn)], [36, -14])];
+  return { kind: 'frog', p, C: FROG_COLORS[p.who], dy, hind, arm, box: [-62, -56 - p.lift, 66 + p.puff * 6, 14], paint: drawFrog, shadowW: 27 };
+}
+/* A point on the frog's body -> world. */
+function frogPt(R, bx, by) {
+  const p = R.p, [px, py] = FROG_PIVOT, ca = Math.cos(p.tilt), sa = Math.sin(p.tilt), dx = bx - px, dy = by - py;
+  const lx = px + dx * ca - dy * sa, ly = py + dx * sa + dy * ca + R.dy - p.lift;
+  return [p.x + lx * p.facing * p.scale * (1 + p.squash * 0.5), p.y + ly * p.scale * (1 - p.squash)];
+}
+const frogMouth = R => frogPt(R, 29, -29);
+function frogToes(c, x, y, w, ang) {
+  for (let i = -1; i <= 1; i++) { const a = ang + i * 0.5; c.beginPath(); limb(c, x, y, x + Math.cos(a) * w, y + Math.sin(a) * w * 0.5, 2.6, 2); c.fill(); c.beginPath(); c.arc(x + Math.cos(a) * w, y + Math.sin(a) * w * 0.5, 1.8, 0, TAU); c.fill(); }
+}
+function frogHind(c, R, ox, oy) {
+  const [h, k, f, t] = R.hind.map(q => [q[0] + ox, q[1] + oy]);
+  c.beginPath(); limb(c, h[0], h[1], k[0], k[1], 17, 11); c.fill();
+  c.beginPath(); limb(c, k[0], k[1], f[0], f[1], 9.5, 6.5); c.fill();
+  c.beginPath(); limb(c, f[0], f[1], t[0], t[1], 6, 4); c.fill();
+  frogToes(c, t[0], t[1], 6, Math.atan2(t[1] - f[1], t[0] - f[0]));
+}
+function frogArm(c, R, ox, oy) {
+  const [s, e, h] = R.arm.map(q => [q[0] + ox, q[1] + oy]);
+  c.beginPath(); limb(c, s[0], s[1], e[0], e[1], 8, 6); c.fill();
+  c.beginPath(); limb(c, e[0], e[1], h[0], h[1], 5.6, 4.2); c.fill();
+  frogToes(c, h[0], h[1], 4.6, 0.15);
+}
+function drawFrog(c, R, mode) {
+  const sil = mode === 'sil', p = R.p, C = R.C, f = col => (sil ? SIL : col), br = p.breath * 0.35;
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  c.fillStyle = f(C.far);                                   // far side first, a shade darker
+  frogHind(c, R, 6, -1.6); 
+  { const keep = R.arm; if (p.knock) R.arm = [keep[0], [17, -8 - p.lift], [17, -2 - p.lift]]; frogArm(c, R, 7, -1.6); R.arm = keep; }
+  c.save();
+  c.translate(FROG_PIVOT[0], FROG_PIVOT[1] - p.lift + R.dy); c.rotate(p.tilt); c.translate(-FROG_PIVOT[0], -FROG_PIVOT[1]);
+  c.fillStyle = f(C.body);
+  c.beginPath(); c.arc(22, -41.5, 6.6, 0, TAU); c.fill();   // far eye bump
+  c.beginPath();
+  smoothPath(c, [[-23, -8], [-22, -19 - br], [-10, -32 - br], [5, -40], [20, -40], [31, -33], [30, -26], [23, -18], [20 + br, -8], [6, -3], [-14, -3]]); c.fill();
+  if (!sil) {
+    c.fillStyle = C.belly; c.beginPath();
+    smoothPath(c, [[31, -28.5], [22, -26], [11, -26.5], [6, -18], [5, -7], [12, -4], [19.5, -8], [23, -18], [30, -25.5]]); c.fill();
+    c.fillStyle = C.spot;
+    [[-14, -23, 3.6, 2.6], [-5, -31, 3.2, 2.2], [-17, -14, 2.4, 1.8], [-6, -23, 2.2, 1.6]].forEach(([a, b, rx, ry]) => { c.beginPath(); c.ellipse(a, b, rx, ry, -0.6, 0, TAU); c.fill(); });
+  }
+  if (p.puff > 0.02) {                                      // the throat balloon
+    const r = 5 + 13 * p.puff, cx = 23 + 5 * p.puff, cy = -21 + 2.5 * p.puff;
+    c.fillStyle = f(C.sac); c.beginPath(); c.ellipse(cx, cy, r, r * 0.92, 0, 0, TAU); c.fill();
+    if (!sil) { c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.ellipse(cx + r * 0.3, cy - r * 0.35, r * 0.24, r * 0.15, -0.6, 0, TAU); c.fill(); }
+    c.fillStyle = f(C.body); c.beginPath(); smoothPath(c, [[5, -39], [20, -40], [31, -33], [30.5, -29], [20, -28], [8, -29]]); c.fill();   // the upper lip stays in front
+  }
+  c.fillStyle = f(C.body); c.beginPath(); c.arc(8.5, -42, 7.4, 0, TAU); c.fill();   // near eye bump
+  if (!sil) {
+    const m = p.mouth;
+    if (m > 0.04) {
+      c.fillStyle = '#6A2A33'; c.beginPath(); c.moveTo(10, -30); c.quadraticCurveTo(22, -31, 31, -30.5); c.quadraticCurveTo(29, -29 + 15 * m, 20, -28.5 + 14 * m); c.quadraticCurveTo(11, -28 + 8 * m, 10, -30); c.fill();
+      c.fillStyle = '#F2808E'; c.beginPath(); c.ellipse(21, -28.4 + 9.5 * m, 6, 3 * m, 0, 0, TAU); c.fill();
+    } else {
+      c.strokeStyle = C.dark; c.lineWidth = 1.3; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(8.5, -31.5); c.quadraticCurveTo(11, -27.4, 19, -27.6); c.quadraticCurveTo(27, -27.8, 31, -31); c.stroke();
+    }
+    c.fillStyle = rgba(C.cheek, 0.6); c.beginPath(); c.ellipse(6.5, -29, 3.4, 2.2, 0, 0, TAU); c.fill();
+    c.fillStyle = C.dark; c.beginPath(); c.arc(28.3, -34, 0.8, 0, TAU); c.arc(25.2, -35, 0.7, 0, TAU); c.fill();
+    for (const [ex, ey, r] of [[22.5, -42.2, 4.5], [9, -42.7, 5.3]]) {
+      if (p.eyes === 'happy' || p.eyes === 'sleep' || p.blink > 0.8) {
+        c.strokeStyle = '#23331F'; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath();
+        if (p.eyes === 'happy') c.arc(ex, ey + 1.6, r * 0.7, Math.PI * 1.08, Math.PI * 1.92); else c.arc(ex, ey - 1, r * 0.7, Math.PI * 0.12, Math.PI * 0.88);
+        c.stroke();
+      } else {
+        const w = p.eyes === 'wide' ? 1.14 : 1, o = 1 - p.blink * 0.8;
+        c.fillStyle = '#FFFDF2'; c.beginPath(); c.ellipse(ex, ey, r * w, r * w * o, 0, 0, TAU); c.fill();
+        const px = ex + 0.8 + p.look * 1.3, py = ey + p.lookY * 1.4, pr = r * (p.eyes === 'wide' ? 0.52 : 0.64);
+        c.fillStyle = '#1E2A1C'; c.beginPath(); c.ellipse(px, py, pr, pr * 1.08 * o, 0, 0, TAU); c.fill();
+        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(px + pr * 0.35, py - pr * 0.4 * o, pr * 0.32, 0, TAU); c.fill();
+      }
+    }
+  }
+  c.restore();
+  c.fillStyle = f(C.body); frogHind(c, R, 0, 0);
+  if (!sil) { const [h, k] = R.hind; c.strokeStyle = C.spot; c.lineWidth = 2.6; c.lineCap = 'round'; for (const q of [0.35, 0.65]) { const a = lerp(h[0], k[0], q), b = lerp(h[1], k[1], q); c.beginPath(); c.moveTo(a - 0.6, b - 4.2); c.lineTo(a + 0.6, b - 0.8); c.stroke(); } }
+  c.fillStyle = f(C.body); frogArm(c, R, 0, 0);
+  c.restore();
+}
+function showFrog(c, pose, L, o) { const R = frogRig(pose); renderFox(c, R, L, Object.assign({ shadowAlpha: 0.7 }, o)); return R; }
+/* Pose values for a leap (k 0..1), h high in picture units. */
+function leapPose(k, h = 150, scale = HERO) {
+  if (k <= 0 || k >= 1) return {};
+  return { lift: h * Math.sin(Math.PI * k) / scale, stretch: Math.sin(Math.PI * Math.min(1, k * 1.15)), tilt: lerp(-0.5, 0.35, k), mouth: 0.25 };
+}
+/* The tongue: out (k = 1) to `to`, and back (k = 0), with a sticky tip. */
+function drawTongue(c, from, to, k) {
+  if (k <= 0) return;
+  const x = lerp(from[0], to[0], k), y = lerp(from[1], to[1], k);
+  c.save(); c.strokeStyle = '#EF7488'; c.lineCap = 'round'; c.lineWidth = 13;
+  c.beginPath(); c.moveTo(from[0] - 14, from[1] + 5); c.quadraticCurveTo((from[0] + x) / 2, (from[1] + y) / 2 + 18, x, y); c.stroke();
+  c.fillStyle = '#F78FA0'; c.beginPath(); c.arc(x, y, 13, 0, TAU); c.fill();
+  c.restore();
+}
+
+/* --- 4d. Friends: Tuck the turtle, Zip the dragonfly, fish and snail --- */
+const TUCK = { skin: '#A9B56A', dark: '#8A9752', shell: '#8A6238', shellD: '#6B4828', plate: '#B0834C', rim: '#D9B877', eye: '#26201A' };
+/* out: 0 tucked inside the shell .. 1 head and legs out. */
+function tuckRig(pose) {
+  const p = Object.assign({ x: 0, y: GROUND, scale: 5.4, facing: 1, squash: 0, lift: 0, out: 1, eyes: 'open', mouth: 0, nod: 0, blink: 0, breath: 0, wave: 0 }, pose);
+  return { kind: 'tuck', p, box: [-48, -58, 62, 8], paint: drawTuck, shadowW: 36 };
+}
+function drawTuck(c, R, mode) {
+  const sil = mode === 'sil', p = R.p, C = TUCK, f = col => (sil ? SIL : col), o = clamp(p.out);
+  c.save(); c.translate(p.x, p.y); c.scale(p.facing * p.scale * (1 + p.squash * 0.5), p.scale * (1 - p.squash));
+  const drop = (1 - o) * 4; c.translate(0, drop);
+  c.fillStyle = f(C.dark);
+  if (o > 0.05) { for (const lx of [-13, 19]) { c.beginPath(); limb(c, lx, -10, lx + 2 * o, -4 - drop, 10, 9 * o + 1); c.fill(); } }
+  c.fillStyle = f(C.skin);
+  if (o > 0.05) {
+    c.beginPath(); limb(c, -26, -9, -26 - 11 * o, -5, 6, 1.5); c.fill();        // tail
+    for (const [lx, k] of [[-20, 0], [13, 1]]) { const w = k * p.wave; c.beginPath(); limb(c, lx, -9, lx + 3 * o + w * 12, -4 - drop - w * 12, 12, 10 * o + 1); c.fill(); }
+    // neck and head
+    const hx = 26 + 17 * o, hy = -14 - 14 * o + p.nod * 6;
+    c.beginPath(); limb(c, 20, -13, hx, hy, 13, 10); c.fill();
+    c.beginPath(); c.ellipse(hx + 2, hy - 2, 10.5, 8.6, 0.05 + p.nod * 0.2, 0, TAU); c.fill();
+    if (!sil) {
+      const ex = hx + 4, ey = hy - 4;
+      c.fillStyle = 'rgba(240,150,120,0.45)'; c.beginPath(); c.ellipse(hx - 1, hy + 1.5, 2.6, 1.7, 0, 0, TAU); c.fill();
+      if (p.mouth > 0.05) { c.fillStyle = '#5A2E28'; c.beginPath(); c.ellipse(hx + 8, hy + 1.6, 3, 0.6 + 2.4 * p.mouth, 0, 0, TAU); c.fill(); }
+      else { c.strokeStyle = C.eye; c.lineWidth = 0.9; c.lineCap = 'round'; c.beginPath(); c.arc(hx + 7, hy - 0.8, 4, 0.25, 1.9); c.stroke(); }
+      c.strokeStyle = C.eye; c.lineWidth = 1.2; c.lineCap = 'round';
+      if (p.eyes === 'happy') { c.beginPath(); c.arc(ex, ey + 1, 2.3, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+      else if (p.eyes === 'sleep' || p.blink > 0.8) { c.beginPath(); c.arc(ex, ey - 0.6, 2.3, 0.4, Math.PI - 0.4); c.stroke(); }
+      else {
+        c.fillStyle = C.eye; c.beginPath(); c.ellipse(ex, ey, 2.2, 2.6, 0, 0, TAU); c.fill();
+        c.fillStyle = '#FFF'; c.beginPath(); c.arc(ex + 0.8, ey - 1, 0.7, 0, TAU); c.fill();
+        c.fillStyle = C.dark; c.beginPath(); c.ellipse(ex, ey - 1.9, 3, 1.5, 0, 0, TAU); c.fill();   // heavy, sleepy lid
+      }
+    }
+  }
+  // the shell
+  c.fillStyle = f(C.shell); c.beginPath(); c.moveTo(-31, -9); c.bezierCurveTo(-31, -50, 27, -52, 29, -9); c.closePath(); c.fill();
+  if (!sil) {
+    c.fillStyle = C.plate;
+    [[-1, -29, 9.5, 8], [-17, -24, 6, 7], [15, -24, 6, 7], [-9, -15.5, 6.5, 4], [7, -15.5, 6.5, 4]].forEach(([a, b, rx, ry]) => {
+      c.beginPath(); for (let i = 0; i < 6; i++) { const q = i / 6 * TAU; c[i ? 'lineTo' : 'moveTo'](a + Math.cos(q) * rx, b + Math.sin(q) * ry); } c.closePath(); c.fill();
+    });
+    c.fillStyle = '#7FAE58'; [[-10, -38.5, 9, 3], [2, -40, 7, 2.4]].forEach(([a, b, rx, ry]) => { c.beginPath(); c.ellipse(a, b, rx, ry, -0.1, 0, TAU); c.fill(); });   // a little moss on top
+  }
+  c.fillStyle = f(C.rim); c.beginPath(); c.ellipse(-1, -9, 32, 4.4, 0, 0, TAU); c.fill();
+  c.restore();
+}
+function showTuck(c, pose, L, o) { const R = tuckRig(pose); renderFox(c, R, L, o || {}); return R; }
+
+/* Zip: big eyes, a banded blue tail and four buzzing wings. */
+function drawZip(c, x, y, t, o = {}) {
+  const s = o.size || 2.4;
+  c.save(); c.translate(x, y); c.scale(s * (o.facing || 1), s); c.rotate(o.tilt || 0);
+  const fl = Math.sin(t * 42);
+  c.fillStyle = 'rgba(232,250,255,0.62)';
+  for (const [a, len] of [[-2.2, 32], [-1.35, 34]]) for (const k of [-1, 1]) {
+    c.save(); c.translate(3, -4); c.rotate(a + k * 0.14 + fl * 0.14 * k); c.beginPath(); c.ellipse(len / 2, 0, len / 2, 4.6, 0, 0, TAU); c.fill(); c.restore();
+  }
+  for (let i = 7; i >= 0; i--) { c.fillStyle = i % 2 ? '#2F7FC4' : '#4FB4E0'; c.beginPath(); c.ellipse(-6 - i * 5, 1 + Math.sin(i * 0.35 + t * 3) * 1.2, 3.8, 3 - i * 0.16, 0, 0, TAU); c.fill(); }
+  c.fillStyle = '#3A92D2'; c.beginPath(); c.ellipse(2, 0, 9, 6.2, 0, 0, TAU); c.fill();
+  c.fillStyle = '#4FB4E0'; c.beginPath(); c.arc(13, -1, 6.4, 0, TAU); c.fill();
+  for (const [ex, r] of [[17, 4.4], [12.4, 5]]) {
+    c.fillStyle = '#FFFDF2'; c.beginPath(); c.arc(ex, -5, r, 0, TAU); c.fill();
+    if (o.eyes === 'happy') { c.strokeStyle = '#1B2A40'; c.lineWidth = 1.3; c.beginPath(); c.arc(ex, -4, r * 0.55, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+    else { c.fillStyle = '#1B2A40'; c.beginPath(); c.arc(ex + 1, -4.6, r * 0.56, 0, TAU); c.fill(); c.fillStyle = '#FFF'; c.beginPath(); c.arc(ex + 1.8, -5.8, r * 0.18, 0, TAU); c.fill(); }
+  }
+  c.strokeStyle = '#1B2A40'; c.lineWidth = 1; c.lineCap = 'round'; c.beginPath(); c.arc(15.5, 0.6, 2.6, 0.2, Math.PI - 0.4); c.stroke();
+  c.restore();
+}
+function drawFish(c, x, y, ang, s = 2) {
+  c.save(); c.translate(x, y); c.rotate(ang); c.scale(s, s);
+  c.fillStyle = '#E8743B'; c.beginPath(); c.moveTo(-14, 0); c.lineTo(-27, -9); c.lineTo(-24, 0); c.lineTo(-27, 9); c.closePath(); c.fill();
+  c.fillStyle = '#F58F4A'; c.beginPath(); c.ellipse(0, 0, 18, 10, 0, 0, TAU); c.fill();
+  c.fillStyle = '#FFE1B8'; c.beginPath(); c.ellipse(1, 4.5, 13, 4.6, 0, 0, TAU); c.fill();
+  c.fillStyle = '#E8743B'; c.beginPath(); c.moveTo(-6, -8); c.quadraticCurveTo(0, -17, 7, -8); c.fill();
+  c.fillStyle = '#FFF'; c.beginPath(); c.arc(9.5, -2.5, 3.6, 0, TAU); c.fill();
+  c.fillStyle = '#22201C'; c.beginPath(); c.arc(10.3, -2.3, 2, 0, TAU); c.fill();
+  c.restore();
+}
+function drawSnail(c, x, y, s, t) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = '#F2D6A2'; c.beginPath(); c.ellipse(2, 9, 19, 4.4, 0, 0, TAU); c.fill();
+  c.beginPath(); limb(c, 14, 8, 19, -3, 7, 6.5); c.fill();
+  c.strokeStyle = '#F2D6A2'; c.lineWidth = 1.8; c.lineCap = 'round';
+  for (const k of [0, 5]) { const w = Math.sin(t * 3 + k) * 1.2; c.beginPath(); c.moveTo(17 + k, -5); c.lineTo(17 + k * 1.5 + w, -14); c.stroke(); c.fillStyle = '#2A221C'; c.beginPath(); c.arc(17 + k * 1.5 + w, -14.5, 1.9, 0, TAU); c.fill(); }
+  c.fillStyle = '#B8628E'; c.beginPath(); c.arc(-2, -2, 12, 0, TAU); c.fill();
+  c.strokeStyle = '#F0B4D0'; c.lineWidth = 2.2; c.beginPath();
+  for (let i = 0; i <= 26; i++) { const a = i * 0.42, r = 9.5 - i * 0.34; c[i ? 'lineTo' : 'moveTo'](-2 + Math.cos(a) * r, -2 + Math.sin(a) * r); } c.stroke();
+  c.strokeStyle = '#2A221C'; c.lineWidth = 1; c.beginPath(); c.arc(20, -2.5, 2.4, 0.3, 1.8); c.stroke();
+  c.restore();
+}
+const NOTE_COLS = ['#FFD35C', '#FF9DB4', '#A8E27A', '#C3A6FF'];
+function drawNote(c, x, y, i, s, rot = 0) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
+  for (const [col, w] of [['#24443E', 5], [NOTE_COLS[i % 4], 0]]) {
+    c.strokeStyle = c.fillStyle = col; c.lineJoin = 'round'; c.lineCap = 'round';
+    const heads = i % 2 ? [[-9, 14], [13, 10]] : [[-3, 14]];
+    heads.forEach(([hx, hy]) => { c.beginPath(); c.ellipse(hx, hy, 8 + w * 0.5, 6 + w * 0.5, -0.35, 0, TAU); c.fill(); c.lineWidth = 4 + w; c.beginPath(); c.moveTo(hx + 6.5, hy - 2); c.lineTo(hx + 6.5, hy - 34); c.stroke(); });
+    c.lineWidth = 6 + w; c.beginPath();
+    if (i % 2) { c.moveTo(-2.5, -20); c.lineTo(19.5, -24); } else { c.moveTo(3.5, -20); c.quadraticCurveTo(16, -14, 13, -3); }
+    c.stroke();
+  }
+  c.restore();
+}
+/* Pairs of eyes watching from the water. */
+function drawWatchers(c, t, a, L, happy) {
+  if (a <= 0) return;
+  [[190, 600], [560, 590], [690, 560], [935, 562], [1070, 592], [1420, 604]].forEach(([x, y], i) => {
+    const up = smooth(a, i * 0.1, i * 0.1 + 0.4); if (up <= 0) return;
+    const s = 1 + hash(i, 5) * 0.5, b = happy ? Math.abs(Math.sin(t * 5 + i)) * 7 * MOTION : 0, bl = blinkAt(t, 40 + i);
+    c.save(); c.translate(x, y - b); c.scale(s, s);
+    c.beginPath(); c.rect(-40, -60, 80, 60 + b); c.clip(); c.translate(0, (1 - up) * 34);
+    c.fillStyle = mixColor(['#5E9A50', '#7F8A48', '#4F8C74'][i % 3], L.shadow, L.dim);
+    c.beginPath(); c.ellipse(0, 4, 25, 16, 0, 0, TAU); c.arc(-12, -11, 9, 0, TAU); c.fill(); c.beginPath(); c.arc(12, -11, 9, 0, TAU); c.fill();
+    for (const ex of [-12, 12]) {
+      if (happy || bl > 0.7) { c.strokeStyle = '#0E1A1E'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.arc(ex, -9, 4.4, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+      else { c.fillStyle = '#FFFBE0'; c.beginPath(); c.arc(ex, -12, 6.2, 0, TAU); c.fill(); c.fillStyle = '#14201E'; c.beginPath(); c.arc(ex + clamp((800 - x) / 200, -1.5, 1.5), -11, 3.6, 0, TAU); c.fill(); }
+    }
+    c.restore();
+    c.save(); c.strokeStyle = 'rgba(220,235,255,0.45)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + 1, 34 * s * up, 6 * s, 0, 0, TAU); c.stroke(); c.restore();
+  });
+}
+
+/* =====================================================================
+   5. SCENES                            [STORY: Moss and the Missing Croak]
+   ---------------------------------------------------------------------
+   Each scene is { draw(ctx, t, state, io), cues, targets? }. draw is a
+   pure function: t is story time (it stands still while a tap moment
+   waits), io.raw is the page's own clock (for breathing, blinking and
+   fidgeting while waiting) and io.m(id) tells how a moment is going.
+   cues: [{ at: seconds, sound: name, when?: state => bool }]
+   Rules that keep every frame cheap and repeatable:
+     - copy the cached background first, then draw only what moves
+     - no Math.random (use hash / mulberry32), no timers, no ctx.filter
+     - finish with finishFrame (motes + the cached overlay)
+   ===================================================================== */
+const MORNING = LOOKS.morning, NOON = LOOKS.noon, GOLD = LOOKS.gold, NIGHT = LOOKS.night;
+
+/* Time since a hit on a moment, still counting after the moment ends. */
+function sinceHit(rec, h, t, at) { return rec.wait - h.at + (rec.done ? Math.max(0, t - at) : 0); }
+const bump = (t, a, b) => Math.sin(Math.PI * seg(t, a, b));
+const bob = (raw, i = 0) => Math.sin(raw * 1.3 + i * 1.7) * 3 * MOTION;
+/* A throat fluttering while a frog croaks for `dur` seconds from `at`. */
+function croaking(t, at, dur, size = 1) {
+  const k = seg(t, at, at + dur);
+  if (k <= 0 || k >= 1) return { puff: 0, mouth: 0 };
+  const env = Math.min(1, k * 6, (1 - k) * 4);
+  return { puff: size * env * (0.75 + 0.25 * Math.sin((t - at) * 26)), mouth: 0.55 * env };
+}
+/* Dancing on the spot, on the page clock. */
+function dance(raw, i, amt = 1) {
+  const b = Math.abs(Math.sin(raw * 4 + i)) * amt * (0.35 + 0.65 * MOTION);
+  return { lift: b * 7, stretch: b * 0.18, tilt: Math.sin(raw * 4 + i) * 0.1 * amt * MOTION, squash: (1 - b) * 0.05 * amt };
+}
+/* Hopping in from (x0, y0) to (x1, y1) in n leaps between t0 and t1. */
+function hopIn(t, t0, t1, x0, y0, x1, y1, n, h, scale) {
+  const k = seg(t, t0, t1), q = k * n, i = Math.min(n - 1, Math.floor(q)), f = k >= 1 ? 1 : q - i, e = (i + ease.sine(f)) / n;
+  return Object.assign({ x: lerp(x0, x1, e), y: lerp(y0, y1, e), squash: k >= 1 ? spring(t - t1, 3, 6) * 0.12 : 0 }, leapPose(f, h, scale));
+}
+
+const scenes = {
+  /* wake (start)  Moss puffs up on the home pad and waits, wiggling. The
+     tap: hic! A bubble wobbles out, floats up and pops. Moss is puzzled. */
+  wake: {
+    cues: [{ at: 1.0, sound: 'inhale' }, { at: 4.9, sound: 'pop' }],
+    draw(c, t, st, io) {
+      const L = MORNING, raw = io.raw, AT = 2.4, s = t - AT, waiting = !!io.open;
+      c.drawImage(pondBG(L), 0, 0, W, H);
+      drawLightShafts(c, raw, L, 0.45); drawGlints(c, raw, L);
+      const y = HOMEPAD[1] + bob(raw);
+      if (s > 0) drawRipple(c, HOMEPAD[0], y, s, 1.1);
+      drawPad(c, HOMEPAD[0], y, 215, L);
+      const breathIn = smooth(t, 1.0, 2.2) * (s > 0 ? 1 - smooth(s, 0, 0.12) : 1);
+      const id = idle(raw, 2), R = showFrog(c, Object.assign({}, id, {
+        x: HOMEPAD[0], y: y - 4, scale: 5.6, puff: breathIn * (0.55 + (waiting ? 0.08 * Math.sin(raw * 7) : 0)), crouch: breathIn * 0.3,
+        tilt: -0.16 * breathIn + (s > 0 ? -0.22 * bump(s, 0, 0.5) : 0), lift: s > 0 ? 9 * bump(s, 0, 0.4) : 0, stretch: s > 0 ? 0.15 * bump(s, 0, 0.4) : 0,
+        squash: spring(s - 0.4, 3, 6) * 0.1, mouth: s > 0 && s < 0.55 ? 0.7 : 0,
+        eyes: t < 0.9 ? 'happy' : s > 0 && s < 3 ? 'wide' : waiting ? 'happy' : 'open', look: s > 0.4 ? 0.8 : 0, lookY: s > 0.4 && s < 2.6 ? -0.9 : 0
+      }), L);
+      if (s > 0) {
+        const m = frogMouth(R), k = seg(s, 0.05, 2.5), bx = 745 + 90 * ease.out(k) + Math.sin(s * 3) * 16, by = m[1] - 20 - 270 * k;
+        drawWord(c, 'Hic!', 800, 470, s, 1.5, 78, '#FFF4DC', { rot: 0.1 });
+        if (s < 2.5) { if (s > 0.05) drawBubble(c, bx, by, 12 + 34 * ease.out(seg(s, 0.05, 0.6)) + 2 * Math.sin(s * 9)); }
+        else drawSparkle(c, bx, by, s - 2.5, '#E8FBFF', 1.3);
+        drawWord(c, '?', 690, 440, s - 3.2, 30, 90, '#FFE27A', { dy: 0, rot: 0.12 });
+      }
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* pads  Moss's tongue flips up three pads: a fish leaps, a snail holds
+     on underneath, bubbles float up. No croak: Moss shakes its head. */
+  pads: {
+    cues: [{ at: 1.6, sound: 'splash' }, { at: 3.6, sound: 'pop' }],
+    targets: () => FLIPS.map(([x, y]) => ({ x, y, r: 95 })),
+    draw(c, t, st, io) {
+      const L = MORNING, raw = io.raw, AT = 1.2, rec = io.m('peek');
+      c.drawImage(flipBG(L), 0, 0, W, H);
+      drawLightShafts(c, raw, L, 0.45); drawGlints(c, raw, L);
+      const dts = FLIPS.map((_, i) => { const h = rec.hits.find(q => q.i === i); return h ? sinceHit(rec, h, t, AT) : -1; });
+      FLIPS.forEach(([x, y0], i) => {
+        const dt = dts[i], y = y0 + bob(raw, i), rx = i === 0 ? 118 : 135, up = smooth(dt, 0.14, 0.42) * (1 - smooth(dt, 2.6, 3.2));
+        const th = up * 1.9, hinge = y - rx * 0.3, front = hinge + rx * 0.6 * Math.cos(th) - rx * 1.5 * Math.sin(th);
+        if (dt > 0.14) { drawRipple(c, x, y, dt - 0.14, 0.9); softEllipse(c, x, y, rx, rx * 0.28, L.water[3], 0.6 * up); }
+        if (up <= 0.01) drawPad(c, x, y, rx, L, { notch: 1.2 + i });
+        else {
+          const under = front < hinge, cy = (hinge + front) / 2, ry = Math.max(3, Math.abs(front - hinge) / 2);
+          c.fillStyle = under ? '#8E5570' : '#6DB457'; c.beginPath(); c.ellipse(x, cy, rx, ry, 0, 0, TAU); c.fill();
+          if (under) {
+            c.strokeStyle = 'rgba(214,160,180,0.6)'; c.lineWidth = 3; c.beginPath();
+            for (let j = 0; j < 9; j++) { const a = j / 9 * TAU; c.moveTo(x, cy); c.lineTo(x + Math.cos(a) * rx * 0.85, cy + Math.sin(a) * ry * 0.85); } c.stroke();
+            if (i === 1) drawSnail(c, x, cy - 4, 2.5 * smooth(up, 0.6, 1), raw);
+          }
+        }
+        if (i === 2 && dt > 0.3) for (let j = 0; j < 8; j++) { // a burp of bubbles
+          const b = dt - 0.3 - j * 0.13; if (b < 0 || b > 2) continue;
+          drawBubble(c, x + (hash(j, 3) - 0.5) * 170 + Math.sin(b * 4 + j) * 10, y - 20 - b * (130 + hash(j, 4) * 70), 12 + hash(j, 5) * 16, 1 - seg(b, 1.6, 2));
+        }
+      });
+      if (dts[0] > 0.35) {                                   // a fish leaps out from under the first pad
+        const dt = dts[0], x = FLIPS[0][0], y = FLIPS[0][1] + 10, k = seg(dt, 0.35, 1.5);
+        if (k < 1) drawFish(c, x - 40 + 260 * k, y - Math.sin(Math.PI * k) * 300, lerp(-1.2, 1.2, k), 2.8);
+        drawSplash(c, x - 40, y, dt - 0.35, 1.1, 3); drawSplash(c, x + 220, y, dt - 1.45, 1.2, 8); drawRipple(c, x + 220, y, dt - 1.45, 0.6);
+      }
+      const y = 785 + bob(raw, 5);
+      drawPad(c, 410, y, 205, L, { notch: 2.7 });
+      const last = rec.hits[rec.hits.length - 1], dt = last ? dts[last.i] : -1, tg = last ? FLIPS[last.i] : null;
+      const tongue = last ? (dt < 0.14 ? ease.out(dt / 0.14) : 1 - smooth(dt, 0.2, 0.42)) : 0;
+      const no = rec.done ? smooth(t, 2.2, 2.4) * (1 - smooth(t, 4.0, 4.3)) : 0, id = idle(raw, 4);
+      const R = showFrog(c, Object.assign({}, id, {
+        x: 410 + Math.sin(raw * 12) * 5 * no, y: y - 4, scale: 5.4, mouth: tongue > 0 ? 0.65 : 0, crouch: io.open && !last ? 0.35 + 0.1 * Math.sin(raw * 6) : 0,
+        tilt: tg ? (tg[1] - 700) / 900 * (1 - smooth(dt, 1.2, 1.6)) : no * Math.sin(raw * 12) * 0.05, look: no ? Math.sin(raw * 12) : 1,
+        eyes: dt > 0.35 && dt < 1.6 ? 'wide' : 'open'
+      }), L);
+      if (tg && tongue > 0) drawTongue(c, frogMouth(R), [tg[0] - 95, tg[1] + 8 - 30 * smooth(dt, 0.14, 0.24)], tongue);
+      drawWord(c, 'Nope!', 560, 430, t - 2.3, 1.9, 66, '#FFF4DC', { rot: -0.08 });
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* turtle  Knock, knock, knock on Tuck's shell. A sleepy head comes out,
+     smiles, speaks and nods toward the pond. */
+  turtle: {
+    cues: [{ at: 0.35, sound: 'hop' }, { at: 4.3, sound: 'tuckVoice' }, { at: 6.2, sound: 'ding' }],
+    draw(c, t, st, io) {
+      const L = MORNING, raw = io.raw, AT = [1.5, 2.2, 2.9], n = io.count('knock');
+      c.drawImage(bankBG(L), 0, 0, W, H);
+      drawLightShafts(c, raw, L, 0.45); drawGlints(c, raw, L, 16);
+      const s = t - 2.9, hits = AT.map(a => (t > a ? t - a : -1)), hit = Math.max(...hits.map(d => (d >= 0 && d < 0.3 ? Math.sin(Math.PI * d / 0.3) : 0)));
+      const out = ease.outBack(seg(s, 0.5, 1.5)), id = idle(raw, 7);
+      showTuck(c, { x: 1010 + hit * 6, y: 790, scale: 6.4, facing: -1, out: s > 0.5 ? out : 0, squash: hit * 0.05, blink: id.blink,
+        eyes: s < 1.3 ? 'sleep' : s > 3.2 ? 'happy' : 'open', mouth: s > 1.4 && s < 2.8 ? 0.5 + 0.5 * Math.sin(raw * 9) : 0,
+        nod: s > 3 ? 0.5 * Math.sin((s - 3) * 5) * (1 - smooth(s, 4.2, 4.8)) : 0, wave: smooth(s, 2.9, 3.3) * (1 - smooth(s, 4.2, 4.6)) }, L);
+      const jump = bump(s, 0.7, 1.2), hopping = t < 1.2;
+      const base = hopping ? hopIn(t, 0, 1.1, -120, 815, 560, 815, 2, 130, 5) : { x: 560 - 110 * smooth(s, 0.7, 1.2), y: 815, lift: jump * 16, stretch: jump * 0.3 };
+      showFrog(c, Object.assign({}, id, { scale: 5 }, base, hopping ? {} : {
+        knock: s > 0.6 ? 0 : clamp(0.55 + 0.45 * hit + (io.open ? 0.12 * Math.sin(raw * 6) : 0)) * smooth(t, 1.1, 1.4), look: 1, lookY: s > 1.3 ? -0.4 : 0,
+        eyes: s > 0.7 && s < 1.6 ? 'wide' : s > 3.6 ? 'happy' : 'open', x: base.x + (s < 0.6 ? 120 * smooth(t, 1.1, 1.4) : 120 * (1 - smooth(s, 0.7, 1.2)))
+      }), L);
+      ['Knock', 'knock', 'knock!'].forEach((w, i) => { if (n > i || hits[i] >= 0) drawWord(c, w, 760 + i * 130, 440 - i * 34, hits[i], 1.3, 56, '#FFF4DC', { rot: -0.1 + i * 0.08 }); });
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* hop  Three leaps across the pads. On the far side Zip buzzes over the
+     reeds and the hollow log goes ooooo. Moss listens to both. */
+  hop: {
+    cues: [{ at: 4.2, sound: 'buzz' }, { at: 5.2, sound: 'oooo' }],
+    draw(c, t, st, io) {
+      const L = NOON, raw = io.raw, AT = [1, 2, 3], D = 0.62;
+      c.drawImage(crossBG(L), 0, 0, W, H);
+      drawLightShafts(c, raw, L, 0.4); drawGlints(c, raw, L);
+      let i = 0; AT.forEach((a, k) => { if (t > a) i = k + 1; });
+      const k = i ? seg(t, AT[i - 1], AT[i - 1] + D) : 1, land = i ? t - AT[i - 1] - D : 9;
+      STEPS.forEach(([x, y], j) => {
+        const sink = j === i ? 9 * spring(land, 1.6, 3.5) * (land > 0 ? 1 : 0) : 0;
+        if (j && t > AT[j - 1] + D) drawRipple(c, x, y, t - AT[j - 1] - D, 1);
+        drawPad(c, x, y + sink + bob(raw, j), 150, L, { notch: 1.8 + j * 1.4 });
+      });
+      const a = STEPS[Math.max(0, i - 1)], b = STEPS[i], id = idle(raw, 3), e = ease.sine(k), listen = t > 4;
+      const y = lerp(a[1], b[1], e) - 4 + (k >= 1 ? bob(raw, i) : 0);
+      showFrog(c, Object.assign({}, id, {
+        x: lerp(a[0], b[0], e), y, squash: spring(land, 3, 6) * 0.14, crouch: io.open ? 0.6 + 0.12 * Math.sin(raw * 8) : t < 1 ? smooth(t, 0.5, 1) * 0.6 : 0,
+        look: listen ? 1 : 0.6, lookY: listen ? (t < 5.2 ? -1 : 0) : 0, tilt: listen && t < 5.2 ? -0.15 : 0, eyes: listen ? 'open' : k < 1 ? 'happy' : 'open'
+      }, leapPose(k, 190)), L, { shadow: k >= 1 });
+      if (i) drawSplash(c, b[0], b[1] + 30, land, 0.9, 20 + i);
+      const zx = 1330 + Math.cos(raw * 1.7) * 50 * MOTION, zy = 300 + Math.sin(raw * 2.9) * 24 * MOTION, zin = smooth(t, 3.6, 4.2);
+      if (zin > 0) drawZip(c, lerp(1700, zx, zin), zy, raw, { facing: -1, size: 2.1 });
+      drawWord(c, 'bzzzz', 1160, 270, t - 4.2, 30, 56, '#BDEBFF', { dy: 0, rot: -0.08 });
+      if (t > 5.1) { drawCallRings(c, 1500, 580, mod(t - 5.1, 1.7), -1, 1, '#FFE2A8'); }
+      drawWord(c, 'ooooo', 1385, 480, t - 5.2, 30, 52, '#FFE2A8', { dy: 0, rot: 0.06 });
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* zip  Zip loops over the reeds, leaving four notes in the air. Tap one
+     and Moss's tongue brings it in. Gulp: a warm hum in the throat. */
+  zip: {
+    cues: [{ at: 0.3, sound: 'zipTune' }, { at: 3.4, sound: 'hmmm' }, { at: 4.6, sound: 'hmmm' }],
+    targets: (t, st, io) => NOTES_AT.map(([x, y], i) => ({ x, y: y + Math.sin(io.raw * 1.8 + i * 1.6) * 14 * MOTION, r: 72 })),
+    draw(c, t, st, io) {
+      const L = NOON, raw = io.raw, AT = 1.6, rec = io.m('notes'), px = 500, y = 785 + bob(raw);
+      c.drawImage(reedBG(L), 0, 0, W, H);
+      drawLightShafts(c, raw, L, 0.4); drawGlints(c, raw, L);
+      const a = -2.6 + Math.min(t, AT) * 2.4 + raw * 0.9, zx = 1010 + Math.cos(a) * 300, zy = 330 + Math.sin(a * 2) * 90;
+      drawZip(c, zx, zy, raw, { facing: Math.sin(a) > 0 ? -1 : 1, size: 3, eyes: rec.done ? 'happy' : 'open', tilt: Math.cos(a * 2) * 0.15 });
+      drawPad(c, px, y, 205, L);
+      const last = rec.hits[rec.hits.length - 1], dt = last ? sinceHit(rec, last, t, AT) : -1;
+      const pos = i => [NOTES_AT[i][0], NOTES_AT[i][1] + Math.sin(raw * 1.8 + i * 1.6) * 14 * MOTION];
+      const tk = last ? (dt < 0.12 ? ease.out(dt / 0.12) : 1 - ease.inOut(seg(dt, 0.12, 0.36))) : 0;
+      const gulp = last ? bump(dt, 0.36, 0.66) : 0, hum = rec.done ? smooth(t, 3.0, 3.6) : 0;
+      const id = idle(raw, 5), tg = last ? NOTES_AT[last.i] : null;
+      const R = showFrog(c, Object.assign({}, id, {
+        x: px, y: y - 4, scale: 5.4, mouth: tk > 0 ? 0.7 : 0, look: 1, lookY: -0.8, squash: gulp * 0.07 + (hum ? 0.012 * Math.sin(raw * 30) : 0),
+        tilt: tg && dt < 0.5 ? -0.25 : -0.1, puff: gulp * 0.35 + hum * (0.4 + 0.05 * Math.sin(raw * 24)), eyes: hum ? (t > 4.2 ? 'happy' : 'wide') : gulp > 0.2 ? 'happy' : 'open'
+      }), L);
+      const m = frogMouth(R);
+      NOTES_AT.forEach((_, i) => {
+        const h = rec.hits.find(q => q.i === i), d = h ? sinceHit(rec, h, t, AT) : -1, p = pos(i), show = ease.outBack(seg(t, 0.3 + i * 0.25, 0.7 + i * 0.25));
+        if (d >= 0) {
+          const back = ease.inOut(seg(d, 0.12, 0.36));
+          if (d < 0.36) drawNote(c, lerp(p[0], m[0], back), lerp(p[1], m[1], back), i, 2 * (1 - back * 0.6));
+          drawSparkle(c, p[0], p[1], d - 0.1, NOTE_COLS[i], 1.1);
+        } else if (show > 0) drawNote(c, p[0], p[1], i, 2 * show, Math.sin(raw * 2 + i) * 0.12 * MOTION);
+      });
+      if (last) drawTongue(c, m, pos(last.i), tk);
+      if (hum) { const g = frogPt(R, 25, -20); drawGlow(c, g[0], g[1], 120, '#FFE27A', 0.4 * hum * (0.8 + 0.2 * Math.sin(raw * 6))); }
+      drawWord(c, 'hmmmm', 620, 420, t - 3.4, 30, 62, '#FFE27A', { dy: 0, rot: -0.05 });
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* log  Moss calls into the log. The word floats in, and three come back. */
+  log: {
+    cues: [{ at: 0.4, sound: 'hop' }, { at: 3.4, sound: 'echoHic' }, { at: 5.6, sound: 'yay' }],
+    draw(c, t, st, io) {
+      const L = GOLD, raw = io.raw, AT = 2.0, s = t - AT, id = idle(raw, 6);
+      c.drawImage(logBG(L), 0, 0, W, H);
+      drawLightShafts(c, raw, L, 0.5); drawGlints(c, raw, L, 14);
+      const fright = bump(s, 1.45, 1.95), X = 740;
+      const base = t < 1.2 ? hopIn(t, 0, 1.15, -120, 815, X, 815, 3, 120, 5.4) : { x: X - 90 * smooth(s, 1.45, 1.95), y: 815, lift: fright * 14, stretch: fright * 0.25 };
+      showFrog(c, Object.assign({}, id, { scale: 5.4, look: 1 }, base, t < 1.2 ? {} : {
+        tilt: s > 0 && s < 0.5 ? -0.12 : 0.04, crouch: io.open ? 0.35 + 0.1 * Math.sin(raw * 6) : 0, mouth: s > 0 && s < 0.5 ? 0.8 : 0,
+        eyes: s > 1.4 && s < 3.4 ? 'wide' : s >= 3.4 ? 'happy' : 'open', squash: spring(s - 1.95, 3, 6) * 0.1
+      }), L);
+      if (s > 0 && s < 1.1) {                              // the word flies into the dark
+        const k = ease.in(seg(s, 0.15, 1.1)); c.save(); c.globalAlpha = 1 - seg(k, 0.85, 1);
+        drawWord(c, 'Hic!', lerp(960, LOG.x + 10, k), lerp(520, LOG.y, k), s, 9, lerp(74, 26, k), '#FFF4DC', { dy: 0 }); c.restore();
+      }
+      [0, 1, 2].forEach(i => {
+        const d = s - 1.4 - i * 0.42;
+        drawWord(c, i === 2 ? 'hic!' : 'hic,', LOG.x - 10 + (i - 1) * 105, LOG.y - 40, d, 3.3, 72 - i * 13, ['#FFE2A8', '#FFEFC8', '#FFF8E6'][i], { dx: -190 + i * 130, dy: -270 - (i % 2) * 40 });
+        drawCallRings(c, LOG.x - 40, LOG.y, d, -1, 1.5 - i * 0.25, '#FFE2A8');
+      });
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* dusk  The concert: Boom booms, Dill peeps, then a moonbeam finds Moss. */
+  dusk: {
+    cues: [{ at: 1.0, sound: 'boom' }, { at: 1.8, sound: 'boom' }, { at: 2.9, sound: 'peep' }, { at: 3.5, sound: 'peep' }, { at: 4.6, sound: 'ding' }, { at: 5.7, sound: 'gulp' }],
+    draw(c, t, st, io) {
+      const L = NIGHT, raw = io.raw, beam = smooth(t, 4.3, 4.9), gulp = bump(t, 5.6, 6.1);
+      drawStage(c, raw, L, smooth(t, 0, 1.2), false);
+      const b = croaking(t, 1.0, 0.7), b2 = croaking(t, 1.8, 0.8), d = croaking(t, 2.9, 0.45), d2 = croaking(t, 3.5, 0.45);
+      drawBand(c, raw, L, st, { boom: { puff: 1.25 * Math.max(b.puff, b2.puff), mouth: Math.max(b.mouth, b2.mouth) }, dill: { puff: Math.max(d.puff, d2.puff), mouth: Math.max(d.mouth, d2.mouth), lift: 8 * (bump(t, 2.9, 3.2) + bump(t, 3.5, 3.8)) }, look: beam });
+      drawWord(c, 'BOOM!', 350, 380, t - 1.0, 1.9, 92, '#FFD98A', { rot: -0.08 });
+      drawWord(c, 'peep!', 1180, 545, t - 2.9, 1.6, 48, '#FFC2A0', { rot: 0.08 });
+      const id = idle(raw, 9), y = STAGE[1] + bob(raw);
+      if (beam > 0) { c.save(); c.globalAlpha = 0.2 * beam; const g = c.createLinearGradient(1180, 170, STAGE[0], STAGE[1]); g.addColorStop(0, 'rgba(255,251,228,1)'); g.addColorStop(1, 'rgba(255,251,228,0.55)'); c.fillStyle = g; c.beginPath(); c.moveTo(1130, 215); c.lineTo(1215, 235); c.lineTo(STAGE[0] + 190, y + 20); c.lineTo(STAGE[0] - 190, y + 20); c.closePath(); c.fill(); c.restore(); }
+      drawPad(c, STAGE[0], y, 200, L);
+      if (beam > 0) drawGlow(c, STAGE[0], y - 60, 260, '#FFF6D0', 0.28 * beam);
+      const R = showFrog(c, Object.assign({}, id, {
+        x: STAGE[0] - 20 + Math.sin(raw * 26) * 1.6 * beam * MOTION, y: y - 4, scale: 5, look: t < 2.6 ? -1 : t < 4.2 ? 1 : Math.sin(raw * 2.4), crouch: beam * 0.45 + gulp * 0.3,
+        eyes: beam > 0.3 ? 'wide' : 'open', puff: gulp * 0.3 }), L);
+      if (st.zip && t > 5.9) { const g = frogPt(R, 23, -20); drawGlow(c, g[0], g[1], 90, '#FFE27A', 0.35 + 0.1 * Math.sin(raw * 5)); }
+      drawWord(c, 'Gulp!', 960, 480, t - 5.7, 2.2, 60, '#FFF4DC', { rot: 0.1 });
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* bigCroak (ending)  Puff, puff, puff... RIBBIT! */
+  bigCroak: {
+    cues: [{ at: 0.6, sound: 'inhale' }, { at: 1.75, sound: 'bigRibbit' }, { at: 3.2, sound: 'bigRibbit' }, { at: 4.5, sound: 'yay' }, { at: 5.4, sound: 'chorus' }],
+    draw(c, t, st, io) {
+      const L = NIGHT, raw = io.raw, AT = 1.4, s = t - AT, rec = io.m('puff');
+      const joy = smooth(s, 0.5, 1);
+      drawStage(c, raw, L, 1, joy > 0.5);
+      let full = 0;                                        // the balloon: a little by itself, more with every tap
+      if (!rec.ahead) { full = 0.25 + 0.55 * seg(rec.wait, 0, 3.2); rec.hits.forEach(h => { full += 0.075 * smooth(rec.wait - h.at, 0, 0.18); }); full = Math.min(full, 1.75); if (rec.done) full = lerp(full, 1.75, smooth(s, 0, 0.25)); }
+      else full = 0.25 * smooth(t, 0.6, 1.3);
+      const c1 = croaking(s, 0.35, 1.1), c2 = croaking(s, 1.8, 1.1), c3 = croaking(s, 4.0, 1.0, 0.8);
+      const sing = Math.max(c1.mouth, c2.mouth, c3.mouth), puff = s > 0.35 ? 1.5 * Math.max(c1.puff, c2.puff, c3.puff) : full;
+      const blast = [0.35, 1.8];
+      const y = STAGE[1] + bob(raw) + 10 * Math.max(...blast.map(b => bump(s, b, b + 0.5)));
+      if (s > 0) blast.forEach(b => drawRipple(c, STAGE[0], y, s - b, 3, 2));
+      const jolt = Math.max(...blast.map(b => bump(s, b + 0.1, b + 0.55)));
+      drawBand(c, raw, L, st, { boom: Object.assign({ eyes: s > 0.3 ? (joy > 0.9 && jolt === 0 ? 'happy' : 'wide') : 'open' }, joy > 0.9 ? dance(raw, 0, 0.8) : {}, jolt ? { lift: jolt * 10 } : {}),
+        dill: Object.assign({ eyes: s > 0.3 ? (joy > 0.9 && jolt === 0 ? 'happy' : 'wide') : 'open' }, joy > 0.9 ? dance(raw, 1.3) : {}, jolt ? { lift: jolt * 34, stretch: jolt * 0.5 } : {}), look: 1, joy });
+      drawPad(c, STAGE[0], y, 200, L);
+      drawGlow(c, STAGE[0], y - 70, 260 + 60 * full, '#FFF6D0', 0.25);
+      const id = idle(raw, 9), shake = io.open ? Math.sin(raw * 34) * 1.5 * full * MOTION : 0;
+      const R = showFrog(c, Object.assign({}, id, { x: STAGE[0] - 30 + shake, y: y - 4, scale: 5.2 + 0.5 * Math.min(1, full) * (s > 0.35 ? 0 : 1), puff, mouth: sing > 0 ? 0.6 + 0.4 * sing : 0,
+        tilt: -0.1 * Math.min(1, puff) - (sing > 0 ? 0.12 : 0), eyes: s > 0.35 ? 'happy' : full > 0.7 ? 'sleep' : 'wide', blink: 0 }, joy > 0.9 && !sing ? dance(raw, 0.6, 0.9) : {}), L);
+      const m = frogMouth(R);
+      blast.forEach((b, i) => { drawCallRings(c, m[0], m[1], s - b, 0, 3.4, '#FFF4C8'); drawCallRings(c, m[0], m[1], s - b - 0.4, 0, 3.4, '#FFE27A'); });
+      drawWord(c, 'RIBBIT!', 800, 205, s - 0.35, 1.5, 170, '#FFE27A', { rot: -0.05, dy: -20 });
+      drawWord(c, 'RIBBIT!', 800, 205, s - 1.85, 4.2, 190, '#A8E27A', { rot: 0.04, dy: -30 });
+      for (let i = 0; i < 9; i++) drawHeart(c, 400 + i * 100, 620 - (i % 3) * 50, s - 2.4 - i * 0.3, 1 + (i % 2) * 0.4);
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* drums (ending)  Moss bounces on four drum pads; everybody dances, and
+     a laugh turns into a RIBBIT. */
+  drums: {
+    cues: [{ at: 2.0, sound: 'boing' }, { at: 3.4, sound: 'bigRibbit' }, { at: 4.6, sound: 'yay' }, { at: 5.6, sound: 'chorus' }],
+    targets: () => DRUMS.map(([x, y]) => ({ x, y: y - 8, r: 78 })),
+    draw(c, t, st, io) {
+      const L = NIGHT, raw = io.raw, AT = 1.4, D = 0.45, s = t - AT, rec = io.m('drum'), home = [STAGE[0] - 10, STAGE[1] - 4];
+      const n = rec.hits.length, joy = Math.min(1, n * 0.3 + (rec.done ? 0.3 : 0));
+      drawStage(c, raw, L, 1, n > 0);
+      const dts = DRUMS.map((_, i) => { const h = rec.hits.find(q => q.i === i); return h ? sinceHit(rec, h, t, AT) - D : -1; });
+      drawBand(c, raw, L, st, { boom: Object.assign({ eyes: n ? 'happy' : 'open' }, dance(raw, 0, joy)), dill: Object.assign({ eyes: n ? 'happy' : 'open' }, dance(raw, 1.3, joy * 1.5)), look: 1, joy });
+      drawPad(c, STAGE[0], STAGE[1] + bob(raw), 190, L);
+      DRUMS.forEach(([x, y], i) => {
+        const hit = dts[i] > 0 ? spring(dts[i], 3, 4) * 12 : 0;
+        drawRipple(c, x, y, dts[i], 0.8); if (rec.done) drawRipple(c, x, y, mod(s + i * 0.35, 1.4), 0.7, 1.4);
+        drawPad(c, x, y + hit + bob(raw, i), 98, L, { notch: i * 1.9, col: ['#E2B84E', '#E58A5E', '#D87AA0', '#8E8FE0'][i], rim: ['#A9812C', '#A95A38', '#9A4A70', '#5A5CA8'][i] });
+      });
+      // Moss: one leap per tap, from wherever Moss is, then back to the middle
+      let from = home, cur = { x: home[0], y: home[1], k: 1, dt: 99, f: 1 };
+      rec.hits.forEach((h, j) => {
+        const to = [DRUMS[h.i][0], DRUMS[h.i][1] - 4], dt = j + 1 < n ? rec.hits[j + 1].at - h.at : sinceHit(rec, h, t, AT), k = seg(dt, 0, D);
+        cur = { x: lerp(from[0], to[0], ease.sine(k)), y: lerp(from[1], to[1], k), k, dt: dt - D, f: to[0] >= from[0] ? 1 : -1 }; from = [cur.x, cur.y];
+      });
+      if (rec.done && s > 0.6) { const k = seg(s, 0.6, 1.15); cur = { x: lerp(from[0], home[0], ease.sine(k)), y: lerp(from[1], home[1], k), k, dt: s - 1.15, f: k < 1 && home[0] < from[0] ? -1 : 1 }; }
+      const c1 = croaking(s, 2.0, 1.2, 1.4), laugh = s > 1.2 && s < 2 ? 1 : 0, id = idle(raw, 9);
+      const R = showFrog(c, Object.assign({}, id, { x: cur.x, y: cur.y, scale: 4.9, facing: cur.f, eyes: n ? 'happy' : 'open', squash: spring(cur.dt, 3, 6) * 0.16,
+        crouch: io.open && !n ? 0.5 + 0.12 * Math.sin(raw * 8) : 0, puff: c1.puff, mouth: laugh ? 0.5 + 0.3 * Math.sin(raw * 22) : c1.mouth * 1.6, tilt: c1.mouth ? -0.2 : laugh * -0.12 },
+        s > 3.3 ? dance(raw, 0.6) : {}, leapPose(cur.k, 170, 4.9)), L, { shadow: cur.k >= 1 });
+      DRUMS.forEach(([x, y], i) => { drawWord(c, ['Bim!', 'Bam!', 'Boom!', 'Plop!'][i], x, y - 235 + (i % 3 ? 20 : 0), dts[i], 1.3, 66, ['#FFD35C', '#FFB08A', '#FF9DC4', '#C3C4FF'][i], { rot: (i - 1.5) * 0.06 }); drawSparkle(c, x, y - 10, dts[i], '#FFF4C8', 1.5); });
+      const m = frogMouth(R); drawCallRings(c, m[0], m[1], s - 2.0, 0, 3, '#FFF4C8'); drawRipple(c, STAGE[0], STAGE[1], s - 2.0, 2.6, 2);
+      drawWord(c, 'ha ha ha!', 940, 440, s - 1.25, 0.9, 54, '#FFF4DC', { rot: 0.07 });
+      drawWord(c, 'RIBBIT!', 800, 205, s - 2.0, 4.6, 170, '#A8E27A', { rot: -0.04, dy: -20 });
+      for (let i = 0; i < 8; i++) drawHeart(c, 420 + i * 108, 600 - (i % 3) * 50, s - 2.8 - i * 0.3, 1 + (i % 2) * 0.4);
+      finishFrame(c, raw, L);
+    }
+  },
+
+  /* echo (ending)  Each "rib" comes back out of the log bigger. After the
+     third one the whole band hops over, and the concert is here. */
+  echo: {
+    cues: [{ at: 2.0, sound: 'echo1' }, { at: 3.4, sound: 'echo2' }, { at: 4.85, sound: 'bigRibbit' }, { at: 5.6, sound: 'hop' }, { at: 6.6, sound: 'yay' }, { at: 7.4, sound: 'chorus' }],
+    draw(c, t, st, io) {
+      const L = NIGHT, raw = io.raw, AT = [1.4, 2.8, 4.2], X = 740, party = smooth(t, 6.6, 7), id = idle(raw, 6);
+      c.drawImage(logBG(L), 0, 0, W, H);
+      drawStars(c, raw, 1, 50, 300); drawGlints(c, raw, L, 14);
+      const glow = Math.max(0, ...AT.map((a, i) => bump(t, a + 0.5, a + 1.5) * (0.35 + i * 0.3)));
+      drawGlow(c, LOG.x + 5, LOG.y, 170, '#FFD98A', glow + party * 0.45);
+      drawFireflies(c, raw, 16, smooth(t, 4.8, 6.2));
+      if (st.tuck) showTuck(c, { x: lerp(-260, 105, ease.out(seg(t, 5.6, 8.6))), y: 765 + Math.abs(Math.sin(t * 5)) * -3 * (t < 8.6 ? 1 : 0), scale: 3.8, out: 1, eyes: 'happy', nod: 0.4 * Math.sin(raw * 4), mouth: 0.4 }, L);
+      const bc = croaking(t, 8.4, 0.8), dc = croaking(t, 7.9, 0.5);
+      showFrog(c, Object.assign({ who: 'boom', scale: 6.6, eyes: party ? 'happy' : 'open', puff: bc.puff, mouth: bc.mouth }, t < 6.4 ? hopIn(t, 5.2, 6.4, -260, 800, 465, 800, 2, 130, 6.6) : Object.assign({ x: 465, y: 800 }, dance(raw, 0, 0.7))), L);
+      const sung = AT.map((a, i) => croaking(t, a, 0.45, 0.35 + i * 0.35)), big = croaking(t, 7.0, 1.1, 1.2), sing = [...sung, big];
+      const start = bump(t, 4.85, 5.3);
+      showFrog(c, Object.assign({}, id, { x: X, y: 822, scale: 5.2, look: 1, crouch: io.open ? 0.35 + 0.1 * Math.sin(raw * 6) : 0,
+        puff: Math.max(...sing.map(q => q.puff)), mouth: Math.max(...sing.map(q => q.mouth)) * 1.3, tilt: -0.14 * smooth(t, 1, 1.4), lift: start * 12, eyes: t > 4.8 && t < 5.5 ? 'wide' : t > 2.2 ? 'happy' : 'open' },
+        party && !big.mouth ? dance(raw, 0.6) : {}), L);
+      showFrog(c, Object.assign({ who: 'dill', scale: 3.4, facing: 1, eyes: party ? 'happy' : 'open', puff: dc.puff, mouth: dc.mouth }, t < 6.7 ? hopIn(t, 5.4, 6.7, -120, 868, 625, 868, 4, 110, 3.4) : Object.assign({ x: 625, y: 868 }, dance(raw, 1.3, 1.4))), L);
+      if (st.zip) { const k = smooth(t, 5.6, 6.8), a = raw * 1.6; drawZip(c, lerp(1750, 700 + Math.cos(a) * 170, k), 400 + Math.sin(a * 2) * 40, raw, { facing: Math.sin(a) > 0 ? -1 : 1, size: 2.3, eyes: 'happy' }); }
+      AT.forEach((a, i) => {
+        drawWord(c, ['rib', 'rib-bit', 'Ribbit!'][i], 900, 505, t - a, 0.7, 40 + i * 10, '#FFF4DC', { dx: 150, dy: 90 });
+        if (i < 2) drawWord(c, ['Rib!', 'Ribbit!'][i], LOG.x - 60, 400, t - a - 0.6, 1.15, 74 + i * 26, '#FFE2A8', { rot: 0.05, dx: -40 });
+        drawCallRings(c, LOG.x - 20, LOG.y, t - a - 0.6, i < 2 ? -1 : 0, 1.4 + i * 0.9, '#FFE2A8');
+      });
+      drawWord(c, 'RIBBIT!', 800, 230, t - 4.85, 5.5, 180, '#A8E27A', { rot: -0.04, dy: -20 });
+      for (let i = 0; i < 8; i++) drawHeart(c, 330 + i * 95, 580 - (i % 3) * 40, t - 7 - i * 0.28, 1 + (i % 2) * 0.4);
+      finishFrame(c, raw, L);
+    }
+  }
+};
+
+/* The concert pond: moon, stars, watchers in the water, fireflies. */
+function drawStage(c, raw, L, a, happy) {
+  c.drawImage(stageBG(L), 0, 0, W, H);
+  drawStars(c, raw, 1, 50, 300); drawGlints(c, raw, L);
+  drawFireflies(c, raw, 14, 0.9);
+  drawWatchers(c, raw, a, L, happy);
+}
+/* Grandpa Boom and little Dill on their pads, and the friends Moss met. */
+function drawBand(c, raw, L, st, o) {
+  const joy = o.joy || 0;
+  if (st.tuck) drawPad(c, 1462, 738, 150, L, { notch: 4.4 });
+  if (st.tuck) showTuck(c, { x: 1465, y: 735, scale: 3.7, facing: -1, out: 1, eyes: joy > 0.5 ? 'happy' : 'open', nod: joy * 0.5 * Math.sin(raw * 3), wave: joy * 0.5 * (1 + Math.sin(raw * 3)), mouth: joy * 0.4 }, L);
+  const by = 705 + bob(raw, 2), dy = 712 + bob(raw, 3);
+  drawPad(c, 330, by, 190, L, { notch: 1.9 });
+  showFrog(c, Object.assign({}, idle(raw, 11), { who: 'boom', x: 320, y: by - 4, scale: 6.6, look: o.look || 0 }, o.boom), L);
+  drawPad(c, 1125, dy, 105, L, { notch: 0.8 });
+  showFrog(c, Object.assign({}, idle(raw, 13), { who: 'dill', x: 1130, y: dy - 4, scale: 3.4, facing: -1, look: o.look || 0 }, o.dill), L);
+  if (st.zip) {
+    const a = raw * (1 + joy), r = 60 + 60 * joy;
+    drawZip(c, 1010 + Math.cos(a) * r * 1.6, 405 + Math.sin(a) * r * 0.5, raw, { facing: Math.sin(a) > 0 ? -1 : 1, size: 2.2, eyes: joy > 0.5 ? 'happy' : 'open', tilt: joy * Math.sin(a) * 0.4 });
+  }
+}
+
+/* =====================================================================
+   6. SOUNDS                            [STORY: Moss and the Missing Croak]
+   Effects this story adds to the shared sound core (choice, chime, ding,
+   hop, tap, rustle and bigRustle are already there). Building blocks:
+     this.note(freq, at, vel, dur)            a soft bell note
+     this.glide(f0, f1, at, vel, dur, type)   a sliding tone
+     this.noise(at, { type, f0, f1, q, dur, vel, attack, room, seed })   filtered noise
+   A moment's sound gets the tap number (0, 1, 2...) as its argument.
+   ===================================================================== */
+/* One "rib-bit": two bursts of quick low pulses, the second one higher. */
+function ribbit(S, at, f, vel) {
+  for (let i = 0; i < 5; i++) S.glide(f, f * 1.25, at + i * 0.034, vel, 0.05, 'triangle');
+  for (let i = 0; i < 6; i++) S.glide(f * 1.35, f * 1.9, at + 0.24 + i * 0.032, vel, 0.05, 'triangle');
+}
+Object.assign(sound.fx, {
+  inhale() { this.noise(0, { type: 'bandpass', f0: 500, f1: 1500, q: 0.8, dur: 0.9, vel: 0.08, attack: 0.5, seed: 2 }); },
+  hic() { this.glide(320, 820, 0, 0.2, 0.09, 'triangle'); this.glide(500, 340, 0.1, 0.08, 0.12, 'sine'); },
+  pop() { this.glide(500, 1300, 0, 0.16, 0.07, 'sine'); },
+  flip(i) { this.glide(300, 900 + i * 120, 0, 0.13, 0.13, 'triangle'); this.noise(0.15, { type: 'lowpass', f0: 900, f1: 400, dur: 0.25, vel: 0.16, seed: 4 + i }); },
+  splash() { this.noise(0, { type: 'bandpass', f0: 1400, f1: 500, q: 0.7, dur: 0.4, vel: 0.16, room: true, seed: 6 }); },
+  knock() { this.glide(230, 150, 0, 0.24, 0.09, 'triangle'); this.noise(0, { type: 'bandpass', f0: 900, q: 2, dur: 0.05, vel: 0.14, seed: 8 }); },
+  tuckVoice() { [130, 146, 130, 110].forEach((f, k) => this.glide(f * 1.1, f, k * 0.32, 0.17, 0.34, 'triangle')); },
+  boing(i) { this.glide(240 + i * 40, 620 + i * 80, 0, 0.16, 0.26, 'triangle'); this.noise(0.55, { type: 'lowpass', f0: 700, f1: 260, dur: 0.22, vel: 0.14, seed: 10 + i }); },
+  buzz() { for (let i = 0; i < 3; i++) this.glide(210 + i * 24, 236 + i * 20, i * 0.2, 0.035, 0.24, 'sawtooth'); },
+  oooo() { this.glide(196, 165, 0, 0.13, 0.9, 'sine'); this.glide(294, 247, 0.1, 0.05, 0.9, 'sine'); },
+  zipTune() { [NOTE.G4, NOTE.A4, NOTE.C5, NOTE.E5].forEach((f, i) => this.note(f, i * 0.24, 0.13, 0.7)); },
+  catchNote(i) { const f = [NOTE.G4, NOTE.A4, NOTE.C5, NOTE.E5][i % 4]; this.glide(320, 760, 0, 0.09, 0.1, 'triangle'); this.note(f, 0.12, 0.2, 1); this.note(f * 2, 0.2, 0.07, 0.8); },
+  hmmm() { this.glide(196, 220, 0, 0.13, 0.9, 'triangle'); },
+  echoHic() { [0, 0.42, 0.84].forEach((at, k) => { this.glide(300, 760, at, 0.15 - k * 0.04, 0.09, 'triangle'); }); },
+  boom() { this.glide(92, 66, 0, 0.36, 0.55, 'triangle'); this.glide(184, 130, 0, 0.12, 0.4, 'triangle'); },
+  peep() { this.glide(1250, 1800, 0, 0.08, 0.1, 'sine'); this.glide(1350, 1950, 0.18, 0.08, 0.12, 'sine'); },
+  gulp() { this.glide(420, 180, 0, 0.18, 0.16, 'sine'); },
+  puff(i) { const k = Math.min(i, 14); this.noise(0, { type: 'bandpass', f0: 500 + k * 70, f1: 900 + k * 90, q: 1, dur: 0.14, vel: 0.12, seed: 12 + k }); this.glide(200 + k * 24, 240 + k * 30, 0, 0.09, 0.12, 'triangle'); },
+  ribbit() { ribbit(this, 0, 150, 0.2); },
+  bigRibbit() { ribbit(this, 0, 118, 0.34); this.glide(88, 60, 0, 0.26, 0.6, 'triangle'); [NOTE.C5, NOTE.E5, NOTE.G5].forEach((f, i) => this.note(f, 0.5 + i * 0.08, 0.12, 1.2)); },
+  drum(i) { const f = [150, 185, 110, 230][i % 4]; this.glide(f * 1.7, f, 0.45, 0.32, 0.26, 'triangle'); this.noise(0.45, { type: 'lowpass', f0: 800, dur: 0.1, vel: 0.14, seed: 14 + i }); this.note([NOTE.C5, NOTE.E5, NOTE.G4, NOTE.G5][i % 4], 0.45, 0.1, 0.6); },
+  sing() { ribbit(this, 0, 190, 0.09); },
+  echo1() { ribbit(this, 0, 170, 0.15); },
+  echo2() { ribbit(this, 0, 145, 0.23); },
+  yay() { [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((f, i) => this.note(f, i * 0.1, 0.16, 1.2)); },
+  chorus() { ribbit(this, 0, 150, 0.12); ribbit(this, 0.55, 230, 0.07); this.glide(92, 66, 1.05, 0.2, 0.5, 'triangle'); ribbit(this, 1.6, 150, 0.12); }
+});
+
+/* =====================================================================
+   7. BOOT                        [SHARED v2 - identical in every Pip story]
+   ===================================================================== */
+function boot() {
+  updateMotionPref();
+  bindUI();
+  resizeCanvas();
+  validateStory();
+  restart();
+  requestAnimationFrame(frame);
+}
+try { boot(); } catch (err) { showFatal(err); }
+</script>
+</body>
+</html>
