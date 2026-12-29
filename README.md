@@ -19,5 +19,6 @@ Open `index.html` for the library page.
   a description and a place in the order. On GitHub Pages, stories you haven't
   listed yet still appear on their own.
 - Covers live in `<folder>/covers/<story-file-name>.jpg` (16:9).
-  `node tools/make-covers.mjs` creates one for every story that has none
+  `node tools/make-covers.mjs` creates one for every story that has none, or
+  `node tools/make-covers.mjs dino-storybook` for just that folder
   (needs Node 22+ and Chrome or Edge).

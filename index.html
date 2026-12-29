@@ -63,7 +63,7 @@
     padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-    gap: 1.5rem;                 /* the script evens out the rows (see BOOK_MIN) */
+    gap: 1.5rem;                 /* same columns on every shelf, so every book is the same size */
   }
 
   /* --- A book card ----------------------------------------------------- */
@@ -173,6 +173,44 @@ const LIBRARY = [
         endings: 3
       }
     ]
+  },
+  {
+    folder: 'dino-storybook',
+    title: 'Dino Friends',
+    blurb: 'Big adventures with Dot the little triceratops and Rex the little T-rex. You choose what happens next, and every story has three different endings.',
+    stories: [
+      {
+        file: 'dot-and-the-lost-egg.html',
+        title: 'Dot and the Lost Egg',
+        blurb: 'Bump! A speckled egg comes rolling down the hill. Dot sets off across the valley to find where it belongs.',
+        endings: 3
+      },
+      {
+        file: 'rex-and-the-wiggly-tooth.html',
+        title: 'Rex and the Wiggly Tooth',
+        blurb: 'Little Rex wakes up with a wiggly front tooth. Wiggle, wiggle\u2026 where will it pop out, and where will it land?',
+        endings: 3
+      },
+      {
+        file: 'rex-and-the-tiny-arms.html',
+        title: 'Rex and the Tiny Arms',
+        blurb: 'It\u2019s Mama Rex\u2019s birthday, and the perfect present is high up a tall tree. Can Rex get it with his tiny arms?',
+        endings: 3
+      }
+    ]
+  },
+  {
+    folder: 'frog-storybook',
+    title: 'Moss the Frog',
+    blurb: 'Pond-side adventures with Moss, a little green frog. You choose what Moss does next, and every story has three different endings.',
+    stories: [
+      {
+        file: 'moss-and-the-missing-croak.html',
+        title: 'Moss and the Missing Croak',
+        blurb: 'Tonight is the Big Frog Concert, but Moss opens wide and out comes\u2026 hic! Where did Moss\u2019s croak go?',
+        endings: 3
+      }
+    ]
   }
 ];
 
@@ -183,7 +221,7 @@ const SITE = {
   findNewStories: true,
   githubRepo: '',
   githubBranch: '',                          // '' = the repository's default branch
-  skip: ['tools']                            // folders or folder/file.html never to list
+  skip: ['tools', 'storybook-kit']           // folders or folder/file.html never to list
 };
 
 /* =====================================================================
@@ -224,7 +262,6 @@ function shelfFor(folder, info) {
     list));
   const shelf = { list, count };
   shelves.set(folder, shelf);
-  if (rowWatcher) rowWatcher.observe(list);
   return shelf;
 }
 
@@ -251,21 +288,8 @@ function addBook(folder, story, info) {
           story.endings ? h('span', { class: 'endings', text: plural(story.endings, 'ending', 'endings') }) : null,
           h('span', { class: 'go', text: 'Read' }))))));
   shelf.count.textContent = plural(shelf.list.children.length, 'story', 'stories');
-  balanceRows(shelf.list);
   return title;
 }
-
-/* Even rows: 4 books show as 4 across or 2 x 2, never 3 + 1. A shelf too
-   short to fill one row keeps its books at a sensible size. */
-const BOOK_MIN = 250, BOOK_MAX = 440, GAP = 24;
-function balanceRows(list) {
-  const n = list.children.length;
-  if (!n || !list.clientWidth) return;
-  const fit = Math.max(1, Math.floor((list.clientWidth + GAP) / (BOOK_MIN + GAP)));
-  const cols = Math.ceil(n / Math.ceil(n / fit));
-  list.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, ' + (n < fit ? BOOK_MAX + 'px' : '1fr') + '))';
-}
-const rowWatcher = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => balanceRows(e.target))) : null;
 
 for (const shelf of LIBRARY) {
   shelfFor(shelf.folder, shelf);
